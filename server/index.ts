@@ -3,7 +3,7 @@ import cookieParser from 'cookie-parser';
 import path from 'node:path';
 import fs from 'node:fs';
 import { attachUser, rateLimit } from './auth';
-import { seedDatabase } from './seed';
+import { seedDatabase, syncCatalog } from './seed';
 import { authRouter } from './routes/auth';
 import { catalogRouter } from './routes/catalog';
 import { collectionRouter } from './routes/collection';
@@ -14,6 +14,10 @@ import { socialRouter } from './routes/social';
 import { adminRouter } from './routes/admin';
 
 seedDatabase();
+const catalogSync = syncCatalog();
+if (catalogSync.worksAdded > 0) {
+  console.log(`[collector] catalogue étendu : +${catalogSync.worksAdded} univers, +${catalogSync.cardsAdded} cartes`);
+}
 
 const app = express();
 app.set('trust proxy', 1);
@@ -62,6 +66,14 @@ if (fs.existsSync(clientDir)) {
       return;
     }
     res.sendFile(path.join(clientDir, 'index.html'));
+  });
+} else {
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api/')) {
+      next();
+      return;
+    }
+    res.status(503).type('html').send(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>COLLECTOR — client non compilé</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#050507;color:#efede6;font:16px/1.6 system-ui,sans-serif;text-align:center}main{max-width:560px;padding:32px}code{color:#d4af37;background:#12121a;padding:4px 8px;border-radius:6px}</style></head><body><main><h1 style="font-weight:500;letter-spacing:.18em">COLLECTOR</h1><p>Le client n'est pas encore compilé.</p><p>Construis le site, puis relance le serveur :</p><p><code>npm run build</code></p><p style="color:#a09daa;font-size:14px">Le serveur API fonctionne déjà sur ce port. Cette page évite un écran blanc.</p></main></body></html>`);
   });
 }
 

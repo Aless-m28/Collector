@@ -153,6 +153,89 @@ function daysAgo(days: number): string {
   return new Date(Date.now() - days * 86400000).toISOString();
 }
 
+function resolveSeedWorks(): { work: (typeof SEED_WORKS)[number]; slug: string }[] {
+  const used = new Set<string>();
+  return SEED_WORKS.map((work) => {
+    let slug = work.slug;
+    if (used.has(slug)) {
+      slug = `${work.slug}-${work.kind}`;
+      let suffix = 2;
+      while (used.has(slug)) slug = `${work.slug}-${work.kind}-${suffix++}`;
+    }
+    used.add(slug);
+    return { work, slug };
+  });
+}
+
+function insertSeedWork(work: (typeof SEED_WORKS)[number], workSlug: string, createdAt: string): number {
+  const workData = { ...work, slug: workSlug };
+  const palette = paletteFor(work.slug, work.palette);
+  const workId = run(
+    `INSERT INTO works (slug, name, kind, franchise, description, year, genre, popularity,
+      palette_primary, palette_secondary, palette_accent, glyph, created_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    workSlug, work.name, work.kind, work.franchise ?? null, work.description, work.year ?? null,
+    work.genre, work.popularity, palette.primary, palette.secondary, palette.accent,
+    glyphFor(work.name, work.glyph), createdAt,
+  ).lastId;
+
+  let cardCount = 0;
+  work.characters.forEach((character, index) => {
+    const characterPalette = paletteFor(workData.slug + character.name, work.palette && index % 3 === 0 ? work.palette : undefined);
+    const characterId = run(
+      `INSERT INTO characters (slug, name, work_id, role, description, popularity,
+        palette_primary, palette_secondary, palette_accent, glyph, sort_order, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+      slugify(`${workData.slug}-${character.name}`), character.name, workId, character.role,
+      character.description, character.popularity, characterPalette.primary, characterPalette.secondary,
+      characterPalette.accent, glyphFor(character.name), index, createdAt,
+    ).lastId;
+
+    for (const generated of cardsForCharacter(workData, character)) {
+      run(
+        `INSERT INTO cards (work_id, character_id, name, description, rarity, variant, edition, serial_max,
+          base_value, value, art_seed, template, created_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        workId, characterId, generated.name, generated.description, generated.rarity, generated.variant,
+        generated.edition, generated.serialMax, generated.baseValue, generated.value, generated.artSeed,
+        generated.template, createdAt,
+      );
+      cardCount += 1;
+    }
+  });
+
+  for (const generated of cardsForWork(workData)) {
+    run(
+      `INSERT INTO cards (work_id, character_id, name, description, rarity, variant, edition, serial_max,
+        base_value, value, art_seed, template, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      workId, null, generated.name, generated.description, generated.rarity, generated.variant,
+      generated.edition, generated.serialMax, generated.baseValue, generated.value, generated.artSeed,
+      generated.template, createdAt,
+    );
+    cardCount += 1;
+  }
+
+  return cardCount;
+}
+
+/** Add catalogue entries that do not exist yet, without touching accounts or collections. */
+export function syncCatalog(): { worksAdded: number; cardsAdded: number } {
+  initSchema();
+  const createdAt = now();
+  let worksAdded = 0;
+  let cardsAdded = 0;
+  tx(() => {
+    for (const entry of resolveSeedWorks()) {
+      const exists = get('SELECT 1 AS x FROM works WHERE slug = ?', entry.slug);
+      if (exists) continue;
+      cardsAdded += insertSeedWork(entry.work, entry.slug, createdAt);
+      worksAdded += 1;
+    }
+  });
+  return { worksAdded, cardsAdded };
+}
+
 export function seedDatabase(force = false): void {
   initSchema();
   const workCount = get<{ n: number }>('SELECT COUNT(*) AS n FROM works')?.n ?? 0;
@@ -171,62 +254,7 @@ export function seedDatabase(force = false): void {
 
   tx(() => {
     const createdAt = now();
-    const usedWorkSlugs = new Set<string>();
-    for (const work of SEED_WORKS) {
-      let workSlug = work.slug;
-      if (usedWorkSlugs.has(workSlug)) {
-        workSlug = `${work.slug}-${work.kind}`;
-        let suffix = 2;
-        while (usedWorkSlugs.has(workSlug)) workSlug = `${work.slug}-${work.kind}-${suffix++}`;
-      }
-      usedWorkSlugs.add(workSlug);
-      const workData = { ...work, slug: workSlug };
-      const palette = paletteFor(work.slug, work.palette);
-      const workId = run(
-        `INSERT INTO works (slug, name, kind, franchise, description, year, genre, popularity,
-          palette_primary, palette_secondary, palette_accent, glyph, created_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        workSlug, work.name, work.kind, work.franchise ?? null, work.description, work.year ?? null,
-        work.genre, work.popularity, palette.primary, palette.secondary, palette.accent,
-        glyphFor(work.name, work.glyph), createdAt,
-      ).lastId;
-
-      const characterIds: number[] = [];
-      work.characters.forEach((character, index) => {
-        const characterPalette = paletteFor(workData.slug + character.name, work.palette && index % 3 === 0 ? work.palette : undefined);
-        const characterId = run(
-          `INSERT INTO characters (slug, name, work_id, role, description, popularity,
-            palette_primary, palette_secondary, palette_accent, glyph, sort_order, created_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-          slugify(`${workData.slug}-${character.name}`), character.name, workId, character.role,
-          character.description, character.popularity, characterPalette.primary, characterPalette.secondary,
-          characterPalette.accent, glyphFor(character.name), index, createdAt,
-        ).lastId;
-        characterIds.push(characterId);
-
-        for (const generated of cardsForCharacter(workData, character)) {
-          run(
-            `INSERT INTO cards (work_id, character_id, name, description, rarity, variant, edition, serial_max,
-              base_value, value, art_seed, template, created_at)
-             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-            workId, characterId, generated.name, generated.description, generated.rarity, generated.variant,
-            generated.edition, generated.serialMax, generated.baseValue, generated.value, generated.artSeed,
-            generated.template, createdAt,
-          );
-        }
-      });
-
-      for (const generated of cardsForWork(workData)) {
-        run(
-          `INSERT INTO cards (work_id, character_id, name, description, rarity, variant, edition, serial_max,
-            base_value, value, art_seed, template, created_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-          workId, null, generated.name, generated.description, generated.rarity, generated.variant,
-          generated.edition, generated.serialMax, generated.baseValue, generated.value, generated.artSeed,
-          generated.template, createdAt,
-        );
-      }
-    }
+    for (const entry of resolveSeedWorks()) insertSeedWork(entry.work, entry.slug, createdAt);
 
     // ---- Events + exclusive cards ----
     const anime = all<{ id: number; slug: string; name: string; popularity: number; palette_primary: string; palette_secondary: string; palette_accent: string }>(

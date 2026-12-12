@@ -20,9 +20,9 @@ Le projet est en état de démonstration complète : il se lance, se seed et fon
 
 ## Aperçu
 
-- **45 univers** : 18 anime, 9 mangas, 18 jeux vidéo.
-- **345 personnages** reliés à leur œuvre, avec leurs formes/transformations quand elles sont documentées.
-- **1 736 cartes** générées à partir du catalogue : raretés, éditions, variantes, valeur indicative et numéros de série.
+- **117 univers** : 54 anime, 9 mangas, 54 jeux vidéo.
+- **1 065 personnages** reliés à leur œuvre, avec leurs formes/transformations quand elles sont documentées.
+- **5 123 cartes** générées à partir du catalogue : raretés, éditions, variantes, valeur indicative et numéros de série.
 - **7 comptes** seedés : 1 administrateur et 6 collectionneurs de démonstration.
 - Marché pré-rempli par les comptes de démonstration ; chaque transaction de démonstration est une vraie écriture en base.
 
@@ -194,6 +194,7 @@ Les entités principales sont reliées en base : `works` → `characters` → `c
 - Ajouter un univers ou un personnage via l'administration crée les relations nécessaires.
 - Les cartes sont générées à partir d'archétypes (Origine, Éveil, Ascension, Forme Ultime, Apothéose, Secret) et de la popularité du personnage ; les milliers de cartes supplémentaires ne demandent aucune modification du frontend.
 - Le catalogue de départ est factuel : noms d'œuvres, personnages, formes et descriptions issus de sources publiques ; aucune donnée n'est inventée pour gonfler artificiellement les compteurs.
+- Au démarrage, `syncCatalog()` ajoute uniquement les œuvres absentes de la base. Il ne supprime ni les comptes ni les collections existantes, et ne duplique pas les cartes déjà présentes.
 - Les probabilités et les prix sont stockés en base et modifiables côté admin.
 
 ## Illustrations et droits

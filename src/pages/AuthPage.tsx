@@ -58,9 +58,9 @@ export default function AuthPage() {
             Ouvre des sceaux, complète les univers, impose ta collection sur le marché.
           </p>
           <div className="auth-quotes">
-            <div><b>{summary?.counts?.works ?? 45}</b><span>Univers</span></div>
-            <div><b>{summary?.counts?.characters ?? 345}</b><span>Personnages</span></div>
-            <div><b>{(summary?.counts?.cards ?? 1736).toLocaleString('fr-FR')}</b><span>Cartes</span></div>
+            <div><b>{summary?.counts?.works?.toLocaleString('fr-FR') ?? '—'}</b><span>Univers</span></div>
+            <div><b>{summary?.counts?.characters?.toLocaleString('fr-FR') ?? '—'}</b><span>Personnages</span></div>
+            <div><b>{summary?.counts?.cards?.toLocaleString('fr-FR') ?? '—'}</b><span>Cartes</span></div>
           </div>
         </div>
         <div className="row small" style={{ color: 'var(--dim)', gap: 16 }}>

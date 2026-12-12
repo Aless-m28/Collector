@@ -34,7 +34,7 @@ export default function EncyclopediaPage() {
   useEffect(() => { setPage(1); }, [category, sort, debounced, workFilter]);
 
   const { data: summary } = useApi<Summary>('/catalog/summary');
-  const { data: worksIndex } = useApi<{ works: Work[] }>('/works?limit=48&sort=name');
+  const { data: worksIndex } = useApi<{ works: Work[] }>('/works?limit=250&sort=name');
   const { data: topCharacters } = useApi<{ characters: Character[] }>('/characters?limit=12&sort=popularity');
 
   const listPath = !view ? null
@@ -59,9 +59,9 @@ export default function EncyclopediaPage() {
         </div>
 
         <div className="stat-grid" style={{ marginBottom: 30 }}>
-          <div className="stat"><div className="k">Univers</div><div className="v gold">{summary?.counts.works?.toLocaleString('fr-FR') ?? '45'}</div><div className="sub">Fiches complètes</div></div>
-          <div className="stat"><div className="k">Personnages</div><div className="v">{summary?.counts.characters?.toLocaleString('fr-FR') ?? '345'}</div><div className="sub">Liés à leur œuvre</div></div>
-          <div className="stat"><div className="k">Cartes</div><div className="v">{summary?.counts.cards?.toLocaleString('fr-FR') ?? '1 736'}</div><div className="sub">Catalogue total</div></div>
+          <div className="stat"><div className="k">Univers</div><div className="v gold">{summary?.counts.works?.toLocaleString('fr-FR') ?? '—'}</div><div className="sub">Fiches complètes</div></div>
+          <div className="stat"><div className="k">Personnages</div><div className="v">{summary?.counts.characters?.toLocaleString('fr-FR') ?? '—'}</div><div className="sub">Liés à leur œuvre</div></div>
+          <div className="stat"><div className="k">Cartes</div><div className="v">{summary?.counts.cards?.toLocaleString('fr-FR') ?? '—'}</div><div className="sub">Catalogue total</div></div>
           <div className="stat"><div className="k">Éditions d’événement</div><div className="v">{summary?.counts.eventCards ?? 0}</div><div className="sub">Séries numérotées</div></div>
         </div>
 
