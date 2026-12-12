@@ -77,26 +77,44 @@ const NOTIF_ICON: Record<string, string> = {
 export function Layout() {
   const { user, logout, notifications, unread, markNotificationsRead, soundEnabled, toggleSound, setSearchOpen } = useApp();
   const [notifOpen, setNotifOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  // The bottom bar keeps the main loop. Every other page lives in the "Plus" tab.
   const mobileItems = STATIC_DEMO
     ? [
         { to: '/shop', icon: 'shop', label: 'Boutique', end: true },
         { to: '/open/multivers-eclate', icon: 'pack', label: 'Booster' },
-        { to: '/market', icon: 'market', label: 'Marché' },
         { to: '/collection', icon: 'cards', label: 'Collection' },
-        { to: '/catalog', icon: 'compass', label: 'Sphère' },
+        { to: '/market', icon: 'market', label: 'Marché' },
       ]
     : [
         { to: '/', icon: 'home', label: 'Accueil', end: true },
-        { to: '/catalog', icon: 'compass', label: 'Sphère' },
-        { to: '/market', icon: 'market', label: 'Marché' },
+        { to: '/shop', icon: 'shop', label: 'Boutique' },
         { to: '/collection', icon: 'cards', label: 'Collection' },
-        { to: '/profile', icon: 'user', label: 'Profil' },
+        { to: '/market', icon: 'market', label: 'Marché' },
+      ];
+  const primaryPaths = mobileItems.map((item) => item.to);
+  const moreActive = moreOpen || !primaryPaths.some((path) => (
+    path === '/' ? location.pathname === '/' : location.pathname === path || location.pathname.startsWith(`${path}/`)
+  ));
+  const moreGroups: { group: string; items: NavEntry[] }[] = STATIC_DEMO
+    ? STATIC_NAV
+    : [
+        ...FULL_NAV,
+        {
+          group: 'Compte',
+          items: [
+            { to: '/profile', label: 'Profil', icon: 'user' },
+            { to: '/settings', label: 'Paramètres', icon: 'settings' },
+            ...(user?.isAdmin ? [{ to: '/admin', label: 'Administration', icon: 'shield' }] : []),
+          ],
+        },
       ];
 
   useEffect(() => {
     setNotifOpen(false);
+    setMoreOpen(false);
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [location.pathname]);
 
@@ -283,7 +301,59 @@ export function Layout() {
             <span>{item.label}</span>
           </NavLink>
         ))}
+        <button type="button" className={moreActive ? 'active' : ''} onClick={() => setMoreOpen(true)} aria-label="Toutes les pages">
+          <Icon name="menu" size={19} />
+          <span>Plus</span>
+        </button>
       </nav>
+
+      <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title="Toutes les pages">
+        <div className="more-pages">
+          {moreGroups.map((section) => (
+            <div key={section.group}>
+              <div className="more-group">{section.group}</div>
+              <div className="more-grid">
+                {section.items.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    className={({ isActive }) => `more-tile ${isActive ? 'active' : ''}`}
+                    onClick={() => setMoreOpen(false)}
+                  >
+                    <Icon name={item.icon} size={18} />
+                    <span>{item.label}</span>
+                  </NavLink>
+                ))}
+              </div>
+            </div>
+          ))}
+          {STATIC_DEMO && (
+            <div>
+              <div className="more-group">Réglages</div>
+              <div className="more-grid">
+                <button type="button" className="more-tile" onClick={toggleSound}>
+                  <Icon name={soundEnabled ? 'volume' : 'volumeOff'} size={18} />
+                  <span>{soundEnabled ? 'Couper le son' : 'Activer le son'}</span>
+                </button>
+                <button
+                  type="button"
+                  className="more-tile"
+                  onClick={() => {
+                    if (window.confirm('Effacer la sauvegarde locale et repartir de zéro ?')) {
+                      soloReset();
+                      window.location.reload();
+                    }
+                  }}
+                >
+                  <Icon name="refresh" size={18} />
+                  <span>Réinitialiser la sauvegarde</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </Modal>
 
       <SearchPalette />
     </div>

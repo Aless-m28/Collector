@@ -215,7 +215,7 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
       </div>
 
       <div className="reveal-stage">
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>
+        <div className="reveal-focus">
           {current && (
             revealed ? (
               <div key={`face-${index}`} className={`reveal-card ${leaving ? 'leaving' : ''}`} style={{ ['--r' as any]: meta.color }}>
@@ -251,7 +251,7 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
                 {rank >= 7 && <div className="eyebrow center" style={{ color: meta.color }}>Révélation divine</div>}
                 {rank === 6 && <div className="eyebrow center" style={{ color: meta.color }}>Artefact ancien</div>}
                 {rank === 5 && <div className="eyebrow center" style={{ color: meta.color }}>Mythe vivant</div>}
-                <div className="rname">{current?.card.name}</div>
+                <div className="rname clamp-2">{current?.card.name}</div>
                 <div className="rrarity" style={{ ['--r' as any]: meta.color }}>
                   {meta.label} · {current?.card.workName}
                   {current?.serial ? ` · #${String(current.serial).padStart(3, '0')}/${current.card.serialMax}` : ''}
