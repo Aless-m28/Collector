@@ -1,0 +1,293 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import type { Card, Character, Work } from '@shared/types';
+import { RARITY } from '@shared/config';
+import { useApp } from '../store';
+import { useApi, useDebounced } from '../lib/api';
+import { cardArtSvg, characterArtSvg, workArtSvg } from '../lib/art';
+import { timeAgo } from '../lib/format';
+import { Avatar, Crest, Icon, KeyHint, Modal } from './ui';
+
+interface NavEntry { to: string; label: string; icon: string; end?: boolean }
+
+const NAV: { group: string; items: NavEntry[] }[] = [
+  {
+    group: "L'atelier",
+    items: [
+      { to: '/', label: 'Tableau de bord', icon: 'home', end: true },
+      { to: '/catalog', label: 'La Sphère', icon: 'compass' },
+      { to: '/collection', label: 'Collection', icon: 'cards' },
+      { to: '/inventory', label: 'Inventaire', icon: 'grid' },
+    ],
+  },
+  {
+    group: 'Le marché',
+    items: [
+      { to: '/shop', label: 'Boutique', icon: 'shop' },
+      { to: '/open/multivers-eclate', label: 'Ouvrir un booster', icon: 'pack' },
+      { to: '/market', label: 'Marketplace', icon: 'market' },
+    ],
+  },
+  {
+    group: 'Progression',
+    items: [
+      { to: '/missions', label: 'Missions', icon: 'target' },
+      { to: '/achievements', label: 'Succès', icon: 'star' },
+      { to: '/leaderboards', label: 'Classements', icon: 'trophy' },
+      { to: '/events', label: 'Événements', icon: 'calendar' },
+    ],
+  },
+];
+
+const NOTIF_ICON: Record<string, string> = {
+  level: 'star', achievement: 'trophy', collection: 'cards', sale: 'coin', purchase: 'market',
+  auction: 'gavel', offer: 'swap', trade: 'swap', friend: 'users', mission: 'target',
+  admin: 'shield', welcome: 'sparkle', announcement: 'bell',
+};
+
+export function Layout() {
+  const { user, logout, notifications, unread, markNotificationsRead, soundEnabled, toggleSound, setSearchOpen } = useApp();
+  const [notifOpen, setNotifOpen] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    setNotifOpen(false);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement;
+      const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName) || target?.isContentEditable;
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setSearchOpen(true);
+      } else if (event.key === '/' && !typing) {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, [setSearchOpen]);
+
+  return (
+    <div className="app">
+      <div className="shell">
+        <aside className="sidebar">
+          <Link to="/" className="brand">
+            <Crest size={34} />
+            <div>
+              <div className="brand-name">COLLECTOR</div>
+              <div className="brand-sub">Ultimate Multiverse</div>
+            </div>
+          </Link>
+
+          <nav className="nav">
+            {NAV.map((section) => (
+              <div key={section.group}>
+                <div className="nav-group">{section.group}</div>
+                {section.items.map((item) => (
+                  <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                    <Icon name={item.icon} size={17} />
+                    <span>{item.label}</span>
+                  </NavLink>
+                ))}
+              </div>
+            ))}
+            <div className="nav-group">Compte</div>
+            <NavLink to="/profile" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+              <Icon name="user" size={17} /><span>Profil</span>
+            </NavLink>
+            <NavLink to="/settings" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+              <Icon name="settings" size={17} /><span>Paramètres</span>
+            </NavLink>
+            {user?.isAdmin && (
+              <NavLink to="/admin" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                <Icon name="shield" size={17} /><span>Administration</span>
+              </NavLink>
+            )}
+          </nav>
+
+          <div className="sidebar-foot">
+            <Link to="/profile" className="mini-profile">
+              <Avatar user={user} />
+              <div className="grow">
+                <div className="name clamp-1">{user?.username}</div>
+                <div className="level">NIVEAU {user?.level} · {user?.title}</div>
+              </div>
+              <Icon name="chevronRight" size={14} style={{ color: 'var(--dim)' }} />
+            </Link>
+            <button className="nav-item" style={{ width: '100%', marginTop: 4 }} onClick={() => void logout().then(() => navigate('/'))}>
+              <Icon name="logout" size={16} /><span>Déconnexion</span>
+            </button>
+          </div>
+        </aside>
+
+        <div className="main">
+          <header className="topbar">
+            <Link to="/" className="hide-mobile" aria-label="Accueil" style={{ marginRight: 4 }}>
+              <Crest size={26} />
+            </Link>
+            <button className="topbar-search hide-mobile" onClick={() => setSearchOpen(true)}>
+              <Icon name="search" size={15} />
+              <span>Rechercher un univers, un personnage, une carte…</span>
+              <KeyHint>⌘K</KeyHint>
+            </button>
+            <button className="icon-btn mobile-search-btn" onClick={() => setSearchOpen(true)} aria-label="Rechercher">
+              <Icon name="search" size={16} />
+            </button>
+
+            <div className="topbar-actions">
+              <Link to="/shop" className="currency" title="Coins">
+                <span className="coin">◈</span>
+                <span>{(user?.coins ?? 0).toLocaleString('fr-FR')}</span>
+              </Link>
+              <Link to="/shop" className="currency" title="Gems">
+                <span className="gem">◇</span>
+                <span>{user?.gems ?? 0}</span>
+              </Link>
+              <button className="icon-btn hide-mobile" onClick={toggleSound} title={soundEnabled ? 'Couper le son' : 'Activer le son'}>
+                <Icon name={soundEnabled ? 'volume' : 'volumeOff'} size={15} />
+              </button>
+              <div style={{ position: 'relative' }}>
+                <button className="icon-btn" onClick={() => setNotifOpen((open) => !open)} aria-label="Notifications">
+                  <Icon name="bell" size={16} />
+                  {unread > 0 && <span className="dot" />}
+                </button>
+                {notifOpen && (
+                  <>
+                    <div style={{ position: 'fixed', inset: 0, zIndex: 44 }} onClick={() => setNotifOpen(false)} />
+                    <div className="panel" style={{ position: 'absolute', right: 0, top: 42, width: 'min(360px, calc(100vw - 32px))', zIndex: 45, boxShadow: '0 30px 80px -20px #000' }}>
+                      <div className="row-between" style={{ padding: '13px 15px', borderBottom: '1px solid var(--line)' }}>
+                        <div className="strong small">Notifications</div>
+                        <button className="btn btn-sm btn-ghost" onClick={() => void markNotificationsRead()}>Tout lire</button>
+                      </div>
+                      <div style={{ maxHeight: 380, overflowY: 'auto' }}>
+                        {notifications.length === 0 && <div className="muted small" style={{ padding: 22, textAlign: 'center' }}>Aucune notification.</div>}
+                        {notifications.map((notification) => (
+                          <div key={notification.id} className="feed-item" style={{ padding: '11px 15px', background: notification.read ? 'transparent' : 'rgba(212,175,55,.035)' }}>
+                            <div className="feed-icon"><Icon name={NOTIF_ICON[notification.kind] ?? 'bell'} size={13} /></div>
+                            <div>
+                              <div className="feed-text">{notification.message}</div>
+                              <div className="feed-time">{timeAgo(notification.createdAt)}</div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+              <Link to="/profile" aria-label="Profil"><Avatar user={user} size="sm" /></Link>
+            </div>
+          </header>
+
+          <main className="page">
+            <Outlet />
+          </main>
+        </div>
+      </div>
+
+      <nav className="mobile-nav">
+        {[
+          { to: '/', icon: 'home', label: 'Accueil', end: true },
+          { to: '/catalog', icon: 'compass', label: 'Sphère' },
+          { to: '/market', icon: 'market', label: 'Marché' },
+          { to: '/collection', icon: 'cards', label: 'Collection' },
+          { to: '/profile', icon: 'user', label: 'Profil' },
+        ].map((item) => (
+          <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => (isActive ? 'active' : '')}>
+            <Icon name={item.icon} size={19} />
+            <span>{item.label}</span>
+          </NavLink>
+        ))}
+      </nav>
+
+      <SearchPalette />
+    </div>
+  );
+}
+
+function SearchPalette() {
+  const { searchOpen, setSearchOpen } = useApp();
+  const [query, setQuery] = useState('');
+  const debounced = useDebounced(query, 220);
+  const navigate = useNavigate();
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const { data, loading } = useApi<{ works: Work[]; characters: Character[]; cards: Card[] }>(
+    searchOpen && debounced.trim().length >= 2 ? `/search?q=${encodeURIComponent(debounced.trim())}` : null,
+    [searchOpen, debounced],
+  );
+
+  useEffect(() => {
+    if (searchOpen) {
+      setQuery('');
+      window.setTimeout(() => inputRef.current?.focus(), 40);
+    }
+  }, [searchOpen]);
+
+  function go(path: string) {
+    setSearchOpen(false);
+    navigate(path);
+  }
+
+  return (
+    <Modal open={searchOpen} onClose={() => setSearchOpen(false)} title="Explorer le multivers">
+      <div className="search-input" style={{ marginBottom: 12 }}>
+        <Icon name="search" size={16} />
+        <input
+          ref={inputRef}
+          className="input"
+          placeholder="Nom d’un anime, manga, jeu, personnage ou carte…"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              if (data?.works[0]) go(`/universe/${data.works[0].slug}`);
+              else if (data?.characters[0]) go(`/character/${data.characters[0].slug}`);
+            }
+          }}
+        />
+      </div>
+      {query.trim().length < 2 && (
+        <div className="row wrap" style={{ gap: 6 }}>
+          {[['Anime', '/catalog/anime'], ['Manga', '/catalog/manga'], ['Jeux vidéo', '/catalog/games'], ['Personnages', '/catalog/anime-characters'], ['Marketplace', '/market'], ['Collection', '/collection']].map(([label, path]) => (
+            <button key={path} className="chip" onClick={() => go(path)}>{label}</button>
+          ))}
+        </div>
+      )}
+      {loading && <div className="row muted small" style={{ padding: 14 }}><span className="spinner" /> Recherche…</div>}
+      {data && query.trim().length >= 2 && (
+        <div style={{ maxHeight: '56vh', overflowY: 'auto', margin: '0 -6px' }}>
+          {data.works.length > 0 && <div className="command-group">Univers</div>}
+          {data.works.map((work) => (
+            <button key={`w${work.id}`} className="command-item" style={{ width: '100%', textAlign: 'left' }} onClick={() => go(`/universe/${work.slug}`)}>
+              <div className="thumb" dangerouslySetInnerHTML={{ __html: workArtSvg(work.slug, work.palette, work.glyph, work.kind) }} />
+              <div><div className="ci-name">{work.name}</div><div className="ci-sub">{work.kind} · {work.genre}</div></div>
+            </button>
+          ))}
+          {data.characters.length > 0 && <div className="command-group">Personnages</div>}
+          {data.characters.map((character) => (
+            <button key={`c${character.id}`} className="command-item" style={{ width: '100%', textAlign: 'left' }} onClick={() => go(`/character/${character.slug}`)}>
+              <div className="thumb" style={{ borderRadius: '50%' }} dangerouslySetInnerHTML={{ __html: characterArtSvg(character.slug, character.palette, character.glyph, character.work.kind) }} />
+              <div><div className="ci-name">{character.name}</div><div className="ci-sub">{character.work.name}</div></div>
+            </button>
+          ))}
+          {data.cards.length > 0 && <div className="command-group">Cartes</div>}
+          {data.cards.map((card) => (
+            <button key={`k${card.id}`} className="command-item" style={{ width: '100%', textAlign: 'left' }} onClick={() => go(`/card/${card.id}`)}>
+              <div className="thumb" style={{ border: `1px solid ${RARITY[card.rarity].color}` }} dangerouslySetInnerHTML={{ __html: cardArtSvg(card) }} />
+              <div><div className="ci-name">{card.name}</div><div className="ci-sub">{RARITY[card.rarity].label} · {card.workName}</div></div>
+            </button>
+          ))}
+          {data.works.length + data.characters.length + data.cards.length === 0 && (
+            <div className="empty" style={{ padding: 28 }}><p>Aucun résultat pour « {query} ».</p></div>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+}

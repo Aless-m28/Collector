@@ -1,0 +1,122 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import type { Booster } from '@shared/types';
+import { RARITY } from '@shared/config';
+import { useApi, useDocumentTitle } from '../lib/api';
+import { useApp } from '../store';
+import { Empty, ErrorBox, Icon, Loading, RarityLegend, SectionHead } from '../components/ui';
+import { boosterImage } from '../components/BoosterPack';
+
+const CATEGORY_LABEL: Record<string, string> = {
+  anime: 'Anime', manga: 'Manga', gaming: 'Gaming', characters: 'Personnages',
+  multiverse: 'Multivers', premium: 'Premium', event: 'Événement',
+};
+
+export default function ShopPage() {
+  const { user } = useApp();
+  const { data, loading, error, reload } = useApi<Booster[]>('/boosters');
+  const [category, setCategory] = useState('all');
+  useDocumentTitle('Boutique');
+
+  const categories = useMemo(() => {
+    const set = new Set((data ?? []).map((booster) => booster.category));
+    return ['all', ...Array.from(set)];
+  }, [data]);
+
+  const boosters = (data ?? []).filter((booster) => category === 'all' || booster.category === category);
+
+  return (
+    <div>
+      <div className="page-head row-between wrap">
+        <div>
+          <div className="eyebrow">Sceaux scellés</div>
+          <h1 className="page-title">La <em>Boutique</em></h1>
+          <p className="page-sub">
+            Chaque booster est tiré côté serveur. Les probabilités sont affichées, la chance est réelle,
+            et les séries limitées disparaissent quand elles sont épuisées.
+          </p>
+        </div>
+        <div className="row" style={{ gap: 8 }}>
+          <span className="currency"><span className="coin">◈</span>{(user?.coins ?? 0).toLocaleString('fr-FR')}</span>
+          <span className="currency"><span className="gem">◇</span>{user?.gems ?? 0}</span>
+        </div>
+      </div>
+
+      <div className="filters">
+        {categories.map((item) => (
+          <button key={item} className={`chip ${category === item ? 'active' : ''}`} onClick={() => setCategory(item)}>
+            {item === 'all' ? 'Tous les boosters' : CATEGORY_LABEL[item] ?? item}
+          </button>
+        ))}
+        <span className="filter-count">{boosters.length} sceaux</span>
+      </div>
+
+      {loading && <Loading />}
+      {error && <ErrorBox message={error} onRetry={reload} />}
+      {!loading && !error && boosters.length === 0 && (
+        <Empty title="Aucun booster" text="Aucun booster dans cette catégorie pour le moment." emblem="✦" />
+      )}
+
+      <div className="booster-grid">
+        {boosters.map((booster) => (
+          <div key={booster.id} className="booster-card">
+            <Link to={`/open/${booster.slug}`} className="booster-art">
+              <img src={boosterImage(booster.art)} alt={booster.name} loading="lazy" />
+              <div className="shine" />
+              <span className="booster-badge tag" style={{ color: 'var(--gold-soft)', borderColor: 'rgba(212,175,55,.35)', background: 'rgba(6,6,10,.7)' }}>
+                {CATEGORY_LABEL[booster.category] ?? booster.category}
+              </span>
+            </Link>
+            <div className="booster-info">
+              <div className="cat">{booster.cardsPerPack} cartes · {booster.packCount.toLocaleString('fr-FR')} ouvertures</div>
+              <h3>{booster.name}</h3>
+              <p>{booster.description}</p>
+              <RarityLegend odds={booster.odds} />
+              <div className="booster-price" style={{ marginTop: 14 }}>
+                <div className="row" style={{ gap: 10 }}>
+                  {booster.priceCoins > 0 && <span className="price-pill"><span className="coin">◈</span>{booster.priceCoins.toLocaleString('fr-FR')}</span>}
+                  {booster.priceGems > 0 && <span className="price-pill"><span className="gem">◇</span>{booster.priceGems}</span>}
+                </div>
+                <Link to={`/open/${booster.slug}`} className="btn btn-sm btn-gold">Ouvrir</Link>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="section" style={{ marginTop: 40 }}>
+        <SectionHead eyebrow="Transparence" title="Comment le tirage fonctionne" sub="Rien n'est décidé à l'écran : le serveur compose le booster, réserve les numéros de série, puis l'interface révèle le résultat." />
+        <div className="grid-3">
+          <div className="panel panel-pad">
+            <div className="row" style={{ gap: 10, marginBottom: 10 }}><Icon name="shield" size={18} style={{ color: 'var(--gold)' }} /><span className="strong">Tirage serveur</span></div>
+            <p className="muted small">Les probabilités et le catalogue éligible sont appliqués dans le backend. Chaque carte reçue est écrite en base avant l'animation.</p>
+          </div>
+          <div className="panel panel-pad">
+            <div className="row" style={{ gap: 10, marginBottom: 10 }}><Icon name="sparkle" size={18} style={{ color: 'var(--gold)' }} /><span className="strong">Séries numérotées</span></div>
+            <p className="muted small">Les éditions Limited, Gold, Rainbow et Animated ont un tirage limité. Le numéro de série attribué est définitif.</p>
+          </div>
+          <div className="panel panel-pad">
+            <div className="row" style={{ gap: 10, marginBottom: 10 }}><Icon name="target" size={18} style={{ color: 'var(--gold)' }} /><span className="strong">Garantie</span></div>
+            <p className="muted small">Chaque sceau contient au moins une carte Rare. Après 30 ouvertures sans Légendaire+, la suivante en garantit une.</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="section">
+        <SectionHead eyebrow="Raretés" title="Neuf paliers de puissance" />
+        <div className="panel panel-pad">
+          <div className="row wrap" style={{ gap: 8 }}>
+            {Object.entries(RARITY).map(([key, meta]) => (
+              <span key={key} className="tag" style={{ color: meta.color, borderColor: `${meta.color}55`, background: `${meta.color}12`, padding: '5px 10px' }}>
+                {meta.label}
+              </span>
+            ))}
+          </div>
+          <p className="muted small" style={{ marginTop: 12 }}>
+            Les gems s'obtiennent par les missions, les niveaux, les événements et les collections complétées — jamais par la chance.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,156 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { Notification, User } from '@shared/types';
+import { api } from './lib/api';
+import { sound } from './lib/audio';
+
+export interface MeUser extends User {
+  settings?: { reducedMotion?: boolean; sound?: boolean; compact?: boolean };
+}
+
+type ToastKind = 'info' | 'gold' | 'error';
+interface Toast {
+  id: number;
+  message: string;
+  kind: ToastKind;
+}
+
+interface AppContextValue {
+  user: MeUser | null;
+  loading: boolean;
+  setUser: (user: MeUser | null) => void;
+  refresh: () => Promise<void>;
+  logout: () => Promise<void>;
+  toast: (message: string, kind?: ToastKind) => void;
+  toasts: Toast[];
+  dismissToast: (id: number) => void;
+  notifications: Notification[];
+  unread: number;
+  refreshNotifications: () => Promise<void>;
+  markNotificationsRead: () => Promise<void>;
+  soundEnabled: boolean;
+  toggleSound: () => void;
+  play: (name: Parameters<typeof sound.play>[0]) => void;
+  searchOpen: boolean;
+  setSearchOpen: (open: boolean) => void;
+  authOpen: boolean;
+  setAuthOpen: (open: boolean) => void;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<MeUser | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem('collector_sound') !== 'off');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const toastId = useRef(0);
+
+  const play = useCallback((name: Parameters<typeof sound.play>[0]) => {
+    sound.enabled = soundEnabled;
+    sound.play(name);
+  }, [soundEnabled]);
+
+  const toast = useCallback((message: string, kind: ToastKind = 'info') => {
+    const id = ++toastId.current;
+    setToasts((current) => [...current, { id, message, kind }]);
+    window.setTimeout(() => setToasts((current) => current.filter((t) => t.id !== id)), 4200);
+  }, []);
+
+  const dismissToast = useCallback((id: number) => {
+    setToasts((current) => current.filter((t) => t.id !== id));
+  }, []);
+
+  const refresh = useCallback(async () => {
+    try {
+      const data = await api.get<{ user: MeUser | null }>('/me');
+      setUser(data.user);
+    } catch {
+      setUser(null);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const refreshNotifications = useCallback(async () => {
+    try {
+      const data = await api.get<Notification[]>('/notifications');
+      setNotifications(data);
+    } catch {
+      /* anonymous visitor */
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    if (user) void refreshNotifications();
+    else setNotifications([]);
+  }, [user, refreshNotifications]);
+
+  useEffect(() => {
+    sound.enabled = soundEnabled;
+    localStorage.setItem('collector_sound', soundEnabled ? 'on' : 'off');
+  }, [soundEnabled]);
+
+  const logout = useCallback(async () => {
+    await api.post('/auth/logout');
+    setUser(null);
+    setNotifications([]);
+  }, []);
+
+  const markNotificationsRead = useCallback(async () => {
+    if (!unreadCount(notifications)) return;
+    await api.post('/notifications/read');
+    setNotifications((current) => current.map((n) => ({ ...n, read: true })));
+  }, [notifications]);
+
+  const toggleSound = useCallback(() => {
+    setSoundEnabled((value) => {
+      const next = !value;
+      sound.enabled = next;
+      if (next) sound.play('click');
+      return next;
+    });
+  }, []);
+
+  const unread = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
+
+  const value: AppContextValue = {
+    user,
+    loading,
+    setUser,
+    refresh,
+    logout,
+    toast,
+    toasts,
+    dismissToast,
+    notifications,
+    unread,
+    refreshNotifications,
+    markNotificationsRead,
+    soundEnabled,
+    toggleSound,
+    play,
+    searchOpen,
+    setSearchOpen,
+    authOpen,
+    setAuthOpen,
+  };
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}
+
+function unreadCount(list: Notification[]) {
+  return list.filter((n) => !n.read).length;
+}
+
+export function useApp(): AppContextValue {
+  const context = useContext(AppContext);
+  if (!context) throw new Error('useApp must be used inside AppProvider');
+  return context;
+}

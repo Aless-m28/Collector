@@ -1,0 +1,234 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import type { Booster, PackOpening } from '@shared/types';
+import { RARITY, formatNumber } from '@shared/config';
+import { api, useApi, useDocumentTitle } from '../lib/api';
+import { useApp } from '../store';
+import { Empty, ErrorBox, Icon, Loading, Progress, RarityLegend, SectionHead } from '../components/ui';
+import { BoosterPack, boosterImage } from '../components/BoosterPack';
+import { PackReveal } from '../components/PackReveal';
+
+export default function BoosterPage() {
+  const { slug = '' } = useParams();
+  const navigate = useNavigate();
+  const { user, refresh, toast, play } = useApp();
+  const { data: boosters, loading, error, reload } = useApi<Booster[]>('/boosters');
+  const { data: pity, reload: reloadPity } = useApi<{ threshold: number; counters: Record<string, number> }>('/boosters/pity');
+  const [phase, setPhase] = useState<'idle' | 'tearing' | 'opening'>('idle');
+  const [opening, setOpening] = useState<PackOpening | null>(null);
+  const [currency, setCurrency] = useState<'coins' | 'gems'>('coins');
+  const [busy, setBusy] = useState(false);
+  const lastSlug = useRef<string>('');
+
+  const booster = useMemo(() => boosters?.find((item) => item.slug === slug), [boosters, slug]);
+  useDocumentTitle(booster?.name ?? 'Ouverture de booster');
+
+  useEffect(() => {
+    if (slug !== lastSlug.current) {
+      lastSlug.current = slug;
+      setOpening(null);
+      setPhase('idle');
+    }
+  }, [slug]);
+
+  useEffect(() => {
+    if (booster && booster.priceCoins === 0 && booster.priceGems > 0) setCurrency('gems');
+    else setCurrency('coins');
+  }, [booster]);
+
+  async function openBoost() {
+    if (!booster || phase !== 'idle' || busy) return;
+    const costCoins = currency === 'coins' ? booster.priceCoins : 0;
+    const costGems = currency === 'gems' ? booster.priceGems : 0;
+    if ((user?.coins ?? 0) < costCoins || (user?.gems ?? 0) < costGems) {
+      toast(currency === 'gems' ? 'Gems insuffisants.' : 'Coins insuffisants.', 'error');
+      play('error');
+      return;
+    }
+    setBusy(true);
+    setPhase('tearing');
+    play('open');
+    try {
+      const result = await api.post<PackOpening>(`/boosters/${booster.slug}/open`, { currency });
+      window.setTimeout(() => {
+        setOpening(result);
+        setPhase('idle');
+        setBusy(false);
+        void refresh();
+        reloadPity();
+      }, 700);
+    } catch (err) {
+      setPhase('idle');
+      setBusy(false);
+      toast(err instanceof Error ? err.message : 'Ouverture impossible', 'error');
+      play('error');
+    }
+  }
+
+  if (loading) return <Loading label="Le sceau se charge" />;
+  if (error) return <ErrorBox message={error} onRetry={reload} />;
+  if (!booster) {
+    return (
+      <Empty
+        title="Ce sceau n'existe pas"
+        text="Il a peut-être été retiré de la boutique. Explore les autres boosters disponibles."
+        action={<Link to="/shop" className="btn btn-gold">Retour à la boutique</Link>}
+        emblem="✦"
+      />
+    );
+  }
+
+  const counter = pity?.counters?.[booster.slug] ?? 0;
+  const threshold = pity?.threshold ?? 30;
+  const remaining = Math.max(0, threshold - counter);
+  const coinAffordable = booster.priceCoins === 0 ? false : (user?.coins ?? 0) >= booster.priceCoins;
+  const gemAffordable = booster.priceGems === 0 ? false : (user?.gems ?? 0) >= booster.priceGems;
+
+  return (
+    <div>
+      <div className="row-between wrap" style={{ marginBottom: 12 }}>
+        <Link to="/shop" className="btn btn-sm btn-ghost"><Icon name="arrowLeft" size={14} /> Boutique</Link>
+        <span className="eyebrow">{booster.category} · {booster.cardsPerPack} cartes</span>
+      </div>
+
+      <div className="grid-2-1" style={{ gap: 28 }}>
+        <div>
+          <div className="open-stage" style={{ minHeight: 'calc(100vh - 240px)', border: '1px solid var(--line)', borderRadius: 20, background: 'radial-gradient(circle at 50% 40%, rgba(20,18,30,.9), rgba(5,5,9,.98))' }}>
+            <div className="glow" />
+            <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '30px 16px' }}>
+              <div className="eyebrow center" style={{ marginBottom: 10 }}>Sceau scellé · tir serveur</div>
+              <h1 className="display" style={{ fontSize: 'clamp(30px,4vw,46px)', textAlign: 'center' }}>{booster.name}</h1>
+              <p className="muted small center" style={{ maxWidth: 430, margin: '8px 0 10px' }}>{booster.description}</p>
+
+              <div className="row" style={{ gap: 8, marginTop: 16, marginBottom: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
+                {booster.priceCoins > 0 && (
+                  <button className={`btn ${currency === 'coins' ? 'btn-gold' : 'btn-ghost'}`} onClick={() => setCurrency('coins')} disabled={phase !== 'idle'}>
+                    <span style={{ color: currency === 'coins' ? '#141005' : 'var(--gold)' }}>◈</span>
+                    {booster.priceCoins.toLocaleString('fr-FR')} coins
+                  </button>
+                )}
+                {booster.priceGems > 0 && (
+                  <button className={`btn ${currency === 'gems' ? 'btn-violet' : 'btn-ghost'}`} onClick={() => setCurrency('gems')} disabled={phase !== 'idle'}>
+                    <span style={{ color: 'var(--violet)' }}>◇</span>
+                    {booster.priceGems} gems
+                  </button>
+                )}
+                <button className="btn btn-gold btn-lg" onClick={openBoost} disabled={busy || phase !== 'idle' || (currency === 'coins' ? !coinAffordable : !gemAffordable)}>
+                  {busy ? <span className="spinner" /> : <Icon name="pack" size={16} />}
+                  Ouvrir le booster
+                </button>
+              </div>
+              {!coinAffordable && currency === 'coins' && booster.priceCoins > 0 && (
+                <p className="tiny" style={{ color: '#ff9d9d', marginTop: 8 }}>
+                  Il te manque {(booster.priceCoins - (user?.coins ?? 0)).toLocaleString('fr-FR')} coins. Complète des missions pour en gagner.
+                </p>
+              )}
+              {!gemAffordable && currency === 'gems' && booster.priceGems > 0 && (
+                <p className="tiny" style={{ color: '#ff9d9d', marginTop: 4 }}>
+                  Il te manque {booster.priceGems - (user?.gems ?? 0)} gems. Les gems viennent des missions et des succès.
+                </p>
+              )}
+
+              <BoosterPack art={booster.art} name={booster.name} phase={phase} onActivate={openBoost} disabled={busy} />
+
+              <div className="pack-hint" style={{ marginTop: 2 }}>
+                {phase !== 'idle' ? 'Le sceau se déchire…' : 'Fais glisser le paquet · clique pour ouvrir'}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside className="stack" style={{ gap: 14 }}>
+          <div className="panel panel-pad panel-corner">
+            <div className="eyebrow">Probabilités</div>
+            <RarityLegend odds={booster.odds} />
+            <hr className="divider" />
+            <div className="kv"><span className="k">Cartes par sceau</span><span className="v">{booster.cardsPerPack}</span></div>
+            <div className="kv"><span className="k">Garantie minimum</span><span className="v">Rare</span></div>
+            <div className="kv"><span className="k">Ouvertures totales</span><span className="v">{booster.packCount.toLocaleString('fr-FR')}</span></div>
+            {booster.limitedUntil && (
+              <div className="kv"><span className="k">Fin de série</span><span className="v">{new Date(booster.limitedUntil).toLocaleDateString('fr-FR')}</span></div>
+            )}
+          </div>
+
+          <div className="panel panel-pad">
+            <div className="row-between" style={{ marginBottom: 8 }}>
+              <span className="eyebrow">Pity Légendaire+</span>
+              <span className="mono small gold">{counter}/{threshold}</span>
+            </div>
+            <Progress value={counter} max={threshold} />
+            <p className="tiny dim" style={{ marginTop: 8 }}>
+              {remaining === 0 ? 'Ton prochain sceau garantit une Mythic ou mieux.' : `Garantie Mythic+ dans ${remaining} ouverture${remaining > 1 ? 's' : ''} sans Légendaire+.`}
+            </p>
+          </div>
+
+          {booster.featuredWork && (
+            <Link to={`/universe/${booster.featuredWork.slug}`} className="panel panel-hover" style={{ display: 'block' }}>
+              <div style={{ position: 'relative', aspectRatio: '2/1', overflow: 'hidden' }}>
+                <img src={boosterImage(booster.art)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.65 }} />
+                <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, transparent, #0b0b10)' }} />
+                <div style={{ position: 'absolute', bottom: 12, left: 14 }}>
+                  <div className="eyebrow">Univers vedette</div>
+                  <div className="display" style={{ fontSize: 22 }}>{booster.featuredWork.name}</div>
+                </div>
+              </div>
+            </Link>
+          )}
+
+          <div className="panel panel-pad">
+            <div className="eyebrow" style={{ marginBottom: 10 }}>Raretés exceptionnelles</div>
+            <div className="stack-sm">
+              {(['mythic', 'ancient', 'divine', 'secret'] as const).map((rarity) => (
+                <div key={rarity} className="row" style={{ gap: 8 }}>
+                  <span style={{ width: 6, height: 6, borderRadius: 50, background: RARITY[rarity].color, boxShadow: `0 0 8px ${RARITY[rarity].color}` }} />
+                  <span className="small" style={{ color: RARITY[rarity].color }}>{RARITY[rarity].label}</span>
+                  <span className="tiny dim grow">· animation de révélation dédiée</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="notice">
+            <Icon name="info" size={15} />
+            <span>Le résultat est calculé et enregistré avant l'animation. Fermer la page ne change rien au contenu du sceau.</span>
+          </div>
+        </aside>
+      </div>
+
+      {opening && (
+        <PackReveal
+          opening={opening}
+          busy={busy}
+          onClose={() => setOpening(null)}
+          onAgain={() => {
+            setOpening(null);
+            void openBoost();
+          }}
+        />
+      )}
+
+      <div className="section" style={{ marginTop: 40 }}>
+        <SectionHead eyebrow="Ensuite" title="Construis ta légende" sub="Chaque carte rejoint ton inventaire. Les doublons alimentent le marché, les échanges et les collections à compléter." />
+        <div className="grid-3">
+          <Link to="/collection" className="panel panel-pad panel-hover">
+            <Icon name="cards" size={20} style={{ color: 'var(--gold)' }} />
+            <h3 className="display" style={{ fontSize: 22, marginTop: 10 }}>Ta collection</h3>
+            <p className="muted small" style={{ marginTop: 5 }}>Filtre, trie, retrouve les cartes manquantes et complète les univers.</p>
+          </Link>
+          <Link to="/market" className="panel panel-pad panel-hover">
+            <Icon name="market" size={20} style={{ color: 'var(--gold)' }} />
+            <h3 className="display" style={{ fontSize: 22, marginTop: 10 }}>Le marché</h3>
+            <p className="muted small" style={{ marginTop: 5 }}>Vends tes doublons, place des enchères, négocie avec les autres collectionneurs.</p>
+          </Link>
+          <Link to="/missions" className="panel panel-pad panel-hover">
+            <Icon name="target" size={20} style={{ color: 'var(--gold)' }} />
+            <h3 className="display" style={{ fontSize: 22, marginTop: 10 }}>Missions</h3>
+            <p className="muted small" style={{ marginTop: 5 }}>Gagne des coins et des gems pour ouvrir les sceaux les plus rares.</p>
+          </Link>
+        </div>
+      </div>
+
+      {opening && <span style={{ display: 'none' }}>{formatNumber(opening.cards.length)}</span>}
+    </div>
+  );
+}

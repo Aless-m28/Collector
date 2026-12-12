@@ -1,0 +1,233 @@
+# COLLECTOR — Ultimate Multiverse Collection
+
+Plateforme full-stack de collection virtuelle consacrée aux anime, mangas et jeux vidéo. Comptes persistants, catalogue relié œuvres ↔ personnages ↔ cartes, boosters tirés côté serveur, marché entre joueurs, économie à deux monnaies, progression, événements, classements et administration.
+
+Le projet est en état de démonstration complète : il se lance, se seed et fonctionne sans service externe.
+
+## Sommaire
+
+- [Aperçu](#aperçu)
+- [Stack](#stack)
+- [Démarrage](#démarrage)
+- [Comptes de démonstration](#comptes-de-démonstration)
+- [Fonctionnalités](#fonctionnalités)
+- [Architecture](#architecture)
+- [Modèle de données et extensibilité](#modèle-de-données-et-extensibilité)
+- [Illustrations et droits](#illustrations-et-droits)
+- [Sécurité et intégrité](#sécurité-et-intégrité)
+- [Vérifications](#vérifications)
+- [Limites connues](#limites-connues)
+
+## Aperçu
+
+- **45 univers** : 18 anime, 9 mangas, 18 jeux vidéo.
+- **345 personnages** reliés à leur œuvre, avec leurs formes/transformations quand elles sont documentées.
+- **1 736 cartes** générées à partir du catalogue : raretés, éditions, variantes, valeur indicative et numéros de série.
+- **7 comptes** seedés : 1 administrateur et 6 collectionneurs de démonstration.
+- Marché pré-rempli par les comptes de démonstration ; chaque transaction de démonstration est une vraie écriture en base.
+
+## Stack
+
+| Couche | Technologies |
+| --- | --- |
+| Frontend | React 18, TypeScript, Vite, React Router, Three.js |
+| Styles | CSS design system maison : noir profond, anthracite, or, violet, cartes holographiques, responsive |
+| Backend | Node.js, Express 4, TypeScript |
+| Base de données | SQLite natif via `node:sqlite` (aucune dépendance native à compiler), WAL, transactions |
+| Auth | Sessions en base, cookies `httpOnly`, hachage `scrypt` |
+| Validation | Zod sur les entrées sensibles |
+
+Node.js **≥ 22.5** est requis (`node:sqlite`).
+
+## Démarrage
+
+```bash
+npm install
+npm run dev
+```
+
+- Application web : http://localhost:3000 (Vite)
+- API : http://localhost:3001 (proxy `/api` depuis Vite)
+
+La base est créée et seedée automatiquement au premier démarrage si elle est vide. Le catalogue peut être régénéré avec :
+
+```bash
+npm run seed    # seed si la base est vide
+npm run reset   # supprime la base locale puis re-seed
+```
+
+### Production
+
+```bash
+npm run build
+npm start
+```
+
+`npm start` sert l'API et le client compilé sur http://localhost:3000. Vérification rapide : `GET /api/health` renvoie `{"ok":true,...}`.
+
+### Variables d'environnement
+
+| Variable | Défaut | Rôle |
+| --- | --- | --- |
+| `PORT` | `3001` en dev, `3000` en production | Port du serveur Express |
+| `COLLECTOR_DB` | `./data/collector.db` | Chemin du fichier SQLite |
+| `ADMIN_EMAIL` | `admin@collector.gg` | E-mail de l'administrateur créé au seed |
+| `ADMIN_PASSWORD` | mot de passe de démo | Mot de passe de l'administrateur créé au seed |
+
+Copiez `.env.example` vers `.env` (le fichier `.env` est ignoré par Git) et définissez **vos propres identifiants admin avant le premier seed** en production.
+
+## Comptes de démonstration
+
+| Rôle | Identifiant | Mot de passe |
+| --- | --- | --- |
+| Administrateur | `admin@collector.gg` | défini par `ADMIN_PASSWORD`, sinon `Collector#2026` |
+| Collectionneur | `aether@collector.gg` | `Collector#2026` |
+
+Les autres collectionneurs de démonstration (`Orion`, `Nyx`, `Kitsune`, `Sable`, `Mira`) utilisent le même mot de passe de démonstration. Tous les comptes de démonstration sont clairement identifiés comme tels dans le README ; changez ou supprimez-les avant une mise en ligne publique.
+
+## Fonctionnalités
+
+### Comptes et profil
+
+- Inscription, connexion, déconnexion, sessions persistantes côté serveur.
+- Profil personnalisable : pseudo, avatar, couleur d'avatar, bannière, bio, titre, œuvre favorite.
+- Niveau, XP, statistiques détaillées, historique d'activité, notifications.
+- Thèmes et préférences d'affichage, son activable/désactivable.
+
+### Catalogue et encyclopédie
+
+- Navigation par catégories : Anime & Manga, Personnages d'anime, Jeux vidéo, Personnages de jeux vidéo.
+- Fiches univers et personnages consultables **même sans posséder les cartes**.
+- Recherche globale (⌘K / `/`), filtres par catégorie, rareté, variante, univers, tri par popularité ou nom.
+- Progression de collection par univers (% de complétion, cartes manquantes, récompenses de complétion).
+- Favoris sur les œuvres, personnages et cartes.
+
+### Cartes
+
+- 9 raretés : Common, Uncommon, Rare, Epic, Legendary, Mythic, Ancient, Divine, Secret.
+- 8 variantes : Standard, Holographic, Full Art, Gold, Rainbow, Limited, Special, Animated.
+- Chaque carte possède un identifiant, un nom, une description, une œuvre, un personnage associé, une rareté, une édition, une valeur indicative et un numéro de série si limité.
+- Effets de cadre, reflets, brillance holographique et animations différentes selon la rareté/l'édition.
+- Vue 3D interactive (Three.js) sur la fiche carte : rotation au glisser, éclairage, foil, particules.
+
+### Boosters
+
+- Boosters Anime, Manga, Gaming, Multivers et boosters d'événement.
+- Probabilités affichées, pity Légendaire+/Mythic+, prix en coins ou gems.
+- Résultat **calculé, débité et enregistré côté serveur avant l'animation**.
+- Ouverture 3D du paquet, déchirure, particules, lumières, sons WebAudio.
+- Révélation carte par carte, séquences renforcées pour Mythic, Ancient, Divine et Secret, résumé du butin et relance directe.
+- Fermer l'onglet pendant l'animation ne change pas le contenu du booster.
+
+### Collection et inventaire
+
+- Galerie complète, filtres rareté/édition/catégorie/univers, recherche et tri.
+- Mode « cartes manquantes » pour visualiser les trous d'un univers.
+- Doublons, favoris, valeur totale, complétion globale et par univers.
+- Inventaire dédié : quantités, numéros de série, obtention, actions de vente.
+- Vitrines publiques sur les profils.
+
+### Marché
+
+- Annonces à prix fixe, enchères, offres directes, échanges de cartes/coins.
+- Achat, vente, retrait d'annonce, suivi d'annonces, acceptation/refus d'offres et d'échanges.
+- Frais de vente de 5 %, historique des transactions et historique des prix.
+- Filtres par univers, rareté, édition, type d'annonce et vendeur.
+- Toutes les opérations passent par des transactions SQLite atomiques : pas de double achat, pas de duplication de carte.
+
+### Économie et progression
+
+- Deux monnaies : **coins** (principale) et **gems** (premium).
+- Récompense quotidienne, missions journalières et hebdomadaires, succès, récompenses de niveau et de collection.
+- XP, niveaux, titres, objectifs de collection.
+- Événements temporaires avec boosters et cartes exclusives, défis et récompenses.
+- Classements : valeur, nombre de cartes, Divines & Secrets, collections terminées, niveau, activité marché, anime, gaming.
+
+### Social et administration
+
+- Profils publics, amis/demandes d'amitié, comparaison de collections, fil d'activité, notifications.
+- Administration sécurisée côté serveur : gestion des univers, personnages, cartes, boosters, événements, comptes ; consultation des statistiques et transactions ; réglages du catalogue.
+- Toutes les routes admin vérifient le rôle côté serveur, jamais côté client.
+
+### Expérience visuelle
+
+- Interface sombre premium avec accents or/violet/bleu, typographies Cormorant Garamond + Space Grotesk + JetBrains Mono.
+- Navigation PC (barre latérale) et mobile (barre inférieure), pages responsive.
+- Cartes holographiques, transitions, halos, particules, animations de récompense.
+- Illustrations procédurales uniques pour chaque carte et chaque personnage.
+
+## Architecture
+
+```text
+server/
+  index.ts              API Express, statique du build, fallback SPA
+  db.ts                 schéma SQLite, helpers, transactions
+  auth.ts               scrypt, sessions, middlewares, rate limit
+  catalog.ts            génération des cartes, raretés, valeurs, palettes
+  economy.ts            XP, monnaies, missions, succès, complétion
+  seed.ts               seed complet (univers, personnages, cartes, comptes, marché)
+  queries.ts            requêtes partagées et mapping des cartes
+  data/                 catalogue factuel (anime, manga, jeux) + types
+  routes/               auth, catalog, collection, economy, booster, market, social, admin
+
+shared/
+  types.ts              contrats TypeScript partagés
+  config.ts             raretés, variantes, XP, helpers de formatage
+
+src/
+  App.tsx, main.tsx     routes et bootstrap
+  store.tsx             session, monnaie, notifications, recherche, sons
+  lib/                  API cliente, générateur d'illustrations SVG, audio, formatage
+  components/           Layout, UI, CardTile, Card3D, BoosterPack, PackReveal, SellModal
+  pages/                19 pages (dashboard, catalogue, collection, boosters, marché, etc.)
+  styles.css            design system complet
+
+public/
+  art/                  5 illustrations originales (héros + boosters)
+  favicon.svg
+```
+
+## Modèle de données et extensibilité
+
+Les entités principales sont reliées en base : `works` → `characters` → `cards` → `user_cards`, avec `users`, `sessions`, `boosters`, `events`, `listings`, `bids`, `offers`, `trades`, `transactions`, `missions`, `achievements` et `notifications`.
+
+- Ajouter un univers ou un personnage via l'administration crée les relations nécessaires.
+- Les cartes sont générées à partir d'archétypes (Origine, Éveil, Ascension, Forme Ultime, Apothéose, Secret) et de la popularité du personnage ; les milliers de cartes supplémentaires ne demandent aucune modification du frontend.
+- Le catalogue de départ est factuel : noms d'œuvres, personnages, formes et descriptions issus de sources publiques ; aucune donnée n'est inventée pour gonfler artificiellement les compteurs.
+- Les probabilités et les prix sont stockés en base et modifiables côté admin.
+
+## Illustrations et droits
+
+- Les cartes et portraits sont des **créations originales générées procéduralement** (SVG déterministe par graine) : visage, coiffure, regard, tenue, accessoire, arme et décor uniques. Aucune image officielle, aucun hotlink, aucune réutilisation d'un portrait existant.
+- Les 5 visuels de boosters et de héros dans `public/art/` sont des créations originales générées pour ce projet. Leur provenance est locale et documentée ici.
+- Les noms d'œuvres, de personnages et les marques citées appartiennent à leurs détenteurs respectifs. COLLECTOR est un projet de démonstration indépendant, **sans affiliation** avec ces ayants droit. Les illustrations procédurales sont des interprétations originales et non des représentations officielles.
+- Pour un usage commercial, vérifiez les droits sur les noms et Licences des œuvres et remplacez au besoin le catalogue.
+
+## Sécurité et intégrité
+
+- Mots de passe hachés avec `scrypt` et sel unique ; comparaison à temps constant.
+- Sessions stockées en base, cookie `httpOnly`, `SameSite=Lax`, expiration et révocation.
+- Aucune confiance accordée au client pour les monnaies, les probabilités, les raretés ou les transactions.
+- Tirages, achats, ventes, enchères, offres, échanges, récompenses et claim de missions s'exécutent dans des transactions serveur atomiques.
+- Contrôles d'appartenance des cartes, verrous de statut d'annonce et vérification des soldes avant débit.
+- Rate limiting sur l'API, en-têtes de sécurité, validation Zod, erreurs serveur génériques.
+- Routes admin protégées par un middleware de rôle.
+
+En production : servez l'application derrière HTTPS, utilisez un secret de session fort, définissez `ADMIN_PASSWORD`, sauvegardez la base SQLite et adaptez le rate limiting à votre hébergement.
+
+## Vérifications
+
+- `npm run typecheck` : client et serveur sans erreur.
+- `npm run build` : build de production réussi.
+- API vérifiée : `/api/health`, seed, auth, catalogue, boosters, collection, marché, missions, événements, classements, administration.
+- Parcours navigateur vérifiés manuellement : connexion, dashboard, collection, fiche carte avec 3D, boutique, ouverture de booster et révélation, achat sur le marché.
+- Les captures et scripts de prévisualisation temporaires ne sont pas versionnés.
+
+Il n'existe pas de suite de tests automatisés : les vérifications ci-dessus sont manuelles et ciblées. Les scénarios les plus sensibles (enchères, offres, échanges, claims de missions/succès, actions admin) s'appuient sur les mêmes primitives transactionnelles et doivent être re-testés après toute modification.
+
+## Limites connues
+
+- La carte de démonstration est fournie par le seed : les annonces, ventes et notifications initiales proviennent des comptes de démonstration, pas d'utilisateurs réels.
+- Les illustrations sont génératives et stylisées ; ce ne sont pas des portraits officiels des personnages.
+- La monnaie n'a aucune valeur réelle.
+- Le seed et l'administration sont pensés pour un déploiement mono-instance SQLite. Pour un trafic important, prévoir un vrai service de base de données, un stockage d'images et une politique de sauvegarde.
