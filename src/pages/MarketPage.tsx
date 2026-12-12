@@ -6,6 +6,7 @@ import { RARITIES, RARITY, VARIANTS, VARIANT, WORK_KIND_LABEL, formatDate, timeL
 import { api, useApi, useDebounced, useDocumentTitle } from '../lib/api';
 import { useApp } from '../store';
 import { CardThumb } from '../components/CardTile';
+import { STATIC_DEMO } from '../lib/staticData';
 import { Avatar, Empty, ErrorBox, Icon, Loading, Modal, Pagination, RarityBadge, Stat, Tabs } from '../components/ui';
 
 type Tab = 'explore' | 'mine' | 'history' | 'trades';
@@ -255,7 +256,7 @@ export default function MarketPage() {
   const detailListing = detail.data?.listing;
   const canBuy = detailListing?.kind === 'fixed' && !detailListing.mine;
   const canBid = detailListing?.kind === 'auction' && !detailListing.mine;
-  const canOffer = detailListing?.kind === 'fixed' && !detailListing.mine;
+  const canOffer = detailListing?.kind === 'fixed' && !detailListing.mine && !STATIC_DEMO;
 
   async function submitBid() {
     if (!detailListing) return;
@@ -328,7 +329,9 @@ export default function MarketPage() {
             <div className="eyebrow">Le marché des collectionneurs</div>
             <h1 className="page-title">Marketplace <em>vivante</em></h1>
             <p className="page-sub">
-              Achète, enchéris et négocie avec de vrais collectionneurs. Chaque transaction est atomique et protégée côté serveur. Frais de vente : 5 %.
+              {STATIC_DEMO
+                ? 'Achète et enchéris sur les cartes du marché. Tes achats, tes ventes et tes coins sont sauvegardés dans ce navigateur. Frais de vente : 5 %.'
+                : 'Achète, enchéris et négocie avec de vrais collectionneurs. Chaque transaction est atomique et protégée côté serveur. Frais de vente : 5 %.'}
             </p>
           </div>
           <button className="btn btn-ghost" onClick={() => { reloadAll(); toast('Marché actualisé.'); }} disabled={busy}>
@@ -348,7 +351,7 @@ export default function MarketPage() {
           { key: 'explore', label: 'Explorer', count: explorer.data?.total },
           { key: 'mine', label: 'Mon activité' },
           { key: 'history', label: 'Historique' },
-          { key: 'trades', label: 'Échanges', count: pendingTrades || undefined },
+          ...(STATIC_DEMO ? [] : [{ key: 'trades', label: 'Échanges', count: pendingTrades || undefined }]),
         ]}
         active={tab}
         onChange={(key) => setTab(key as Tab)}
@@ -455,7 +458,7 @@ export default function MarketPage() {
                   ))}
                 </section>
 
-                <section>
+                <section hidden={STATIC_DEMO}>
                   <h3 className="display" style={{ fontSize: 24, marginBottom: 12 }}>Offres reçues</h3>
                   {mine.data.offers.length === 0 ? (
                     <div className="notice"><Icon name="info" size={15} /> Aucune offre en attente pour le moment.</div>
@@ -527,7 +530,7 @@ export default function MarketPage() {
                   </section>
                 </div>
 
-                <section>
+                <section hidden={STATIC_DEMO}>
                   <h3 className="display" style={{ fontSize: 22, marginBottom: 12 }}>Offres envoyées</h3>
                   {mine.data.offersSent.length === 0 ? (
                     <div className="notice"><Icon name="send" size={15} /> Aucune offre envoyée.</div>
@@ -801,7 +804,7 @@ export default function MarketPage() {
                   </div>
                 )}
               </div>
-              <div>
+              <div hidden={STATIC_DEMO}>
                 <div className="label" style={{ marginBottom: 8 }}>Offres ({detail.data.offers.length})</div>
                 {detail.data.offers.length === 0 ? (
                   <div className="small dim">Aucune offre reçue.</div>

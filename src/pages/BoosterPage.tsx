@@ -8,6 +8,7 @@ import { Empty, ErrorBox, Icon, Loading, Progress, RarityLegend, SectionHead } f
 import { BoosterPack, boosterImage } from '../components/BoosterPack';
 import { PackReveal } from '../components/PackReveal';
 import { shouldUseStaticVisuals } from '../lib/webgl';
+import { STATIC_DEMO } from '../lib/staticData';
 
 export default function BoosterPage() {
   const { slug = '' } = useParams();
@@ -98,7 +99,7 @@ export default function BoosterPage() {
           <div className="open-stage" style={{ minHeight: 'calc(100vh - 240px)', border: '1px solid var(--line)', borderRadius: 20, background: 'radial-gradient(circle at 50% 40%, rgba(20,18,30,.9), rgba(5,5,9,.98))' }}>
             <div className="glow" />
             <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '30px 16px' }}>
-              <div className="eyebrow center" style={{ marginBottom: 10 }}>Sceau scellé · tir serveur</div>
+              <div className="eyebrow center" style={{ marginBottom: 10 }}>{STATIC_DEMO ? 'Sceau scellé · tirage local' : 'Sceau scellé · tir serveur'}</div>
               <h1 className="display" style={{ fontSize: 'clamp(30px,4vw,46px)', textAlign: 'center' }}>{booster.name}</h1>
               <p className="muted small center" style={{ maxWidth: 430, margin: '8px 0 10px' }}>{booster.description}</p>
 
@@ -192,7 +193,7 @@ export default function BoosterPage() {
 
           <div className="notice">
             <Icon name="info" size={15} />
-            <span>Le résultat est calculé et enregistré avant l'animation. Fermer la page ne change rien au contenu du sceau.</span>
+            <span>{STATIC_DEMO ? 'Le résultat est calculé et sauvegardé dans ce navigateur avant l’animation.' : "Le résultat est calculé et enregistré avant l'animation. Fermer la page ne change rien au contenu du sceau."}</span>
           </div>
         </aside>
       </div>

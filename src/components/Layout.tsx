@@ -4,6 +4,7 @@ import type { Card, Character, Work } from '@shared/types';
 import { RARITY } from '@shared/config';
 import { useApp } from '../store';
 import { STATIC_DEMO } from '../lib/staticData';
+import { soloReset } from '../lib/solo';
 import { useApi, useDebounced } from '../lib/api';
 import { cardArtSvg, characterArtSvg, workArtSvg } from '../lib/art';
 import { ArtImage } from './ArtImage';
@@ -43,17 +44,22 @@ const FULL_NAV: { group: string; items: NavEntry[] }[] = [
 
 const STATIC_NAV: { group: string; items: NavEntry[] }[] = [
   {
-    group: "La Sphère",
+    group: "L'atelier",
     items: [
-      { to: '/catalog', label: 'Tous les univers', icon: 'compass', end: true },
-      { to: '/catalog/anime', label: 'Anime', icon: 'book' },
-      { to: '/catalog/manga', label: 'Manga', icon: 'book' },
-      { to: '/catalog/games', label: 'Jeux vidéo', icon: 'grid' },
+      { to: '/shop', label: 'Boutique', icon: 'shop', end: true },
+      { to: '/open/multivers-eclate', label: 'Ouvrir un booster', icon: 'pack' },
+      { to: '/market', label: 'Marketplace', icon: 'market' },
+      { to: '/collection', label: 'Collection', icon: 'cards' },
+      { to: '/inventory', label: 'Inventaire', icon: 'grid' },
     ],
   },
   {
-    group: 'Personnages',
+    group: 'La Sphère',
     items: [
+      { to: '/catalog', label: 'Tous les univers', icon: 'compass' },
+      { to: '/catalog/anime', label: 'Anime', icon: 'book' },
+      { to: '/catalog/manga', label: 'Manga', icon: 'book' },
+      { to: '/catalog/games', label: 'Jeux vidéo', icon: 'grid' },
       { to: '/catalog/anime-characters', label: "Personnages d'anime", icon: 'users' },
       { to: '/catalog/game-characters', label: 'Personnages de jeux', icon: 'users' },
     ],
@@ -75,11 +81,11 @@ export function Layout() {
   const navigate = useNavigate();
   const mobileItems = STATIC_DEMO
     ? [
-        { to: '/catalog', icon: 'compass', label: 'Sphère', end: true },
-        { to: '/catalog/anime', icon: 'book', label: 'Anime' },
-        { to: '/catalog/manga', icon: 'book', label: 'Manga' },
-        { to: '/catalog/games', icon: 'grid', label: 'Jeux' },
-        { to: '/catalog/anime-characters', icon: 'users', label: 'Visages' },
+        { to: '/shop', icon: 'shop', label: 'Boutique', end: true },
+        { to: '/open/multivers-eclate', icon: 'pack', label: 'Booster' },
+        { to: '/market', icon: 'market', label: 'Marché' },
+        { to: '/collection', icon: 'cards', label: 'Collection' },
+        { to: '/catalog', icon: 'compass', label: 'Sphère' },
       ]
     : [
         { to: '/', icon: 'home', label: 'Accueil', end: true },
@@ -114,7 +120,7 @@ export function Layout() {
     <div className="app">
       <div className="shell">
         <aside className="sidebar">
-          <Link to={STATIC_DEMO ? '/catalog' : '/'} className="brand">
+          <Link to={STATIC_DEMO ? '/shop' : '/'} className="brand">
             <Crest size={34} />
             <div>
               <div className="brand-name">COLLECTOR</div>
@@ -159,13 +165,25 @@ export function Layout() {
                   <Avatar user={user} />
                   <div className="grow">
                     <div className="name clamp-1">{user?.username}</div>
-                    <div className="level">DÉMO STATIQUE</div>
+                    <div className="level">MODE SOLO · NIVEAU {user?.level}</div>
                   </div>
-                  <Icon name="lock" size={14} style={{ color: 'var(--dim)' }} />
+                  <Icon name="sparkle" size={14} style={{ color: 'var(--gold)' }} />
                 </div>
                 <div className="tiny dim" style={{ padding: '8px 10px', lineHeight: 1.5 }}>
-                  Catalogue complet, sans serveur. Lecture seule.
+                  Progression sauvegardée dans ce navigateur.
                 </div>
+                <button
+                  className="nav-item"
+                  style={{ width: '100%', marginTop: 4 }}
+                  onClick={() => {
+                    if (window.confirm('Effacer la sauvegarde locale et repartir de zéro ?')) {
+                      soloReset();
+                      window.location.reload();
+                    }
+                  }}
+                >
+                  <Icon name="refresh" size={16} /><span>Réinitialiser</span>
+                </button>
               </>
             ) : (
               <>
@@ -187,7 +205,7 @@ export function Layout() {
 
         <div className="main">
           <header className="topbar">
-            <Link to={STATIC_DEMO ? '/catalog' : '/'} className="hide-mobile" aria-label="Accueil" style={{ marginRight: 4 }}>
+            <Link to={STATIC_DEMO ? '/shop' : '/'} className="hide-mobile" aria-label="Accueil" style={{ marginRight: 4 }}>
               <Crest size={26} />
             </Link>
             <button className="topbar-search hide-mobile" onClick={() => setSearchOpen(true)}>
@@ -200,22 +218,14 @@ export function Layout() {
             </button>
 
             <div className="topbar-actions">
-              {STATIC_DEMO ? (
-                <span className="tag" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <Icon name="lock" size={12} /> Lecture seule
-                </span>
-              ) : (
-                <>
-                  <Link to="/shop" className="currency" title="Coins">
-                    <span className="coin">◈</span>
-                    <span>{(user?.coins ?? 0).toLocaleString('fr-FR')}</span>
-                  </Link>
-                  <Link to="/shop" className="currency" title="Gems">
-                    <span className="gem">◇</span>
-                    <span>{user?.gems ?? 0}</span>
-                  </Link>
-                </>
-              )}
+              <Link to="/shop" className="currency" title="Coins">
+                <span className="coin">◈</span>
+                <span>{(user?.coins ?? 0).toLocaleString('fr-FR')}</span>
+              </Link>
+              <Link to="/shop" className="currency" title="Gems">
+                <span className="gem">◇</span>
+                <span>{user?.gems ?? 0}</span>
+              </Link>
               <button className="icon-btn hide-mobile" onClick={toggleSound} title={soundEnabled ? 'Couper le son' : 'Activer le son'}>
                 <Icon name={soundEnabled ? 'volume' : 'volumeOff'} size={15} />
               </button>
@@ -258,7 +268,7 @@ export function Layout() {
             {STATIC_DEMO && (
               <div className="notice" style={{ marginBottom: 18 }}>
                 <Icon name="info" size={15} />
-                <span>Édition statique : catalogue, fiches et images disponibles sans serveur. Les comptes, boosters et le marché sont désactivés.</span>
+                <span>Mode solo : boosters, marché et collection fonctionnent sans serveur. Ta progression est sauvegardée dans ce navigateur.</span>
               </div>
             )}
             <Outlet />
@@ -325,7 +335,7 @@ function SearchPalette() {
       {query.trim().length < 2 && (
         <div className="row wrap" style={{ gap: 6 }}>
           {(STATIC_DEMO
-            ? [['Anime', '/catalog/anime'], ['Manga', '/catalog/manga'], ['Jeux vidéo', '/catalog/games'], ['Personnages', '/catalog/anime-characters'], ['Personnages de jeux', '/catalog/game-characters']]
+            ? [['Boutique', '/shop'], ['Boosters', '/open/multivers-eclate'], ['Marché', '/market'], ['Collection', '/collection'], ['Anime', '/catalog/anime'], ['Manga', '/catalog/manga'], ['Jeux vidéo', '/catalog/games'], ['Personnages', '/catalog/anime-characters']]
             : [['Anime', '/catalog/anime'], ['Manga', '/catalog/manga'], ['Jeux vidéo', '/catalog/games'], ['Personnages', '/catalog/anime-characters'], ['Marketplace', '/market'], ['Collection', '/collection']]
           ).map(([label, path]) => (
             <button key={path} className="chip" onClick={() => go(path)}>{label}</button>

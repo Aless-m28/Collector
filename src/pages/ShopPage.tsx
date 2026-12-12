@@ -6,6 +6,7 @@ import { useApi, useDocumentTitle } from '../lib/api';
 import { useApp } from '../store';
 import { Empty, ErrorBox, Icon, Loading, RarityLegend, SectionHead } from '../components/ui';
 import { boosterImage } from '../components/BoosterPack';
+import { STATIC_DEMO } from '../lib/staticData';
 
 const CATEGORY_LABEL: Record<string, string> = {
   anime: 'Anime', manga: 'Manga', gaming: 'Gaming', characters: 'Personnages',
@@ -32,8 +33,9 @@ export default function ShopPage() {
           <div className="eyebrow">Sceaux scellés</div>
           <h1 className="page-title">La <em>Boutique</em></h1>
           <p className="page-sub">
-            Chaque booster est tiré côté serveur. Les probabilités sont affichées, la chance est réelle,
-            et les séries limitées disparaissent quand elles sont épuisées.
+            {STATIC_DEMO
+              ? 'Mode solo : chaque booster est tiré dans ton navigateur et ta collection est sauvegardée localement.'
+              : 'Chaque booster est tiré côté serveur. Les probabilités sont affichées, la chance est réelle, et les séries limitées disparaissent quand elles sont épuisées.'}
           </p>
         </div>
         <div className="row" style={{ gap: 8 }}>
@@ -85,11 +87,11 @@ export default function ShopPage() {
       </div>
 
       <div className="section" style={{ marginTop: 40 }}>
-        <SectionHead eyebrow="Transparence" title="Comment le tirage fonctionne" sub="Rien n'est décidé à l'écran : le serveur compose le booster, réserve les numéros de série, puis l'interface révèle le résultat." />
+        <SectionHead eyebrow="Transparence" title="Comment le tirage fonctionne" sub={STATIC_DEMO ? 'Le booster est composé dans ton navigateur, avec les probabilités affichées. Le résultat est sauvegardé avant la révélation.' : "Rien n'est décidé à l'écran : le serveur compose le booster, réserve les numéros de série, puis l'interface révèle le résultat."} />
         <div className="grid-3">
           <div className="panel panel-pad">
-            <div className="row" style={{ gap: 10, marginBottom: 10 }}><Icon name="shield" size={18} style={{ color: 'var(--gold)' }} /><span className="strong">Tirage serveur</span></div>
-            <p className="muted small">Les probabilités et le catalogue éligible sont appliqués dans le backend. Chaque carte reçue est écrite en base avant l'animation.</p>
+            <div className="row" style={{ gap: 10, marginBottom: 10 }}><Icon name="shield" size={18} style={{ color: 'var(--gold)' }} /><span className="strong">{STATIC_DEMO ? 'Tirage local' : 'Tirage serveur'}</span></div>
+            <p className="muted small">{STATIC_DEMO ? 'Les probabilités et le catalogue éligible sont appliqués dans le navigateur. Chaque carte reçue est sauvegardée avant l’animation.' : "Les probabilités et le catalogue éligible sont appliqués dans le backend. Chaque carte reçue est écrite en base avant l'animation."}</p>
           </div>
           <div className="panel panel-pad">
             <div className="row" style={{ gap: 10, marginBottom: 10 }}><Icon name="sparkle" size={18} style={{ color: 'var(--gold)' }} /><span className="strong">Séries numérotées</span></div>

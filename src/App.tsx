@@ -119,15 +119,20 @@ function Toasts() {
 function StaticRoutes() {
   return (
     <Routes>
-      <Route path="/auth" element={<Navigate to="/catalog" replace />} />
+      <Route path="/auth" element={<Navigate to="/shop" replace />} />
       <Route element={<Protected />}>
-        <Route path="/" element={<Navigate to="/catalog" replace />} />
+        <Route path="/" element={<Navigate to="/shop" replace />} />
+        <Route path="/shop" element={<ShopPage />} />
+        <Route path="/open/:slug" element={<Suspense fallback={<div className="loading-block"><div className="spinner" /><span>Préparation du sceau</span></div>}><BoosterPage /></Suspense>} />
+        <Route path="/market" element={<MarketPage />} />
+        <Route path="/collection" element={<CollectionPage />} />
+        <Route path="/inventory" element={<InventoryPage />} />
         <Route path="/catalog" element={<EncyclopediaPage />} />
         <Route path="/catalog/:category" element={<EncyclopediaPage />} />
         <Route path="/universe/:slug" element={<WorkDetailPage />} />
         <Route path="/character/:slug" element={<CharacterDetailPage />} />
         <Route path="/card/:id" element={<Suspense fallback={<div className="loading-block"><div className="spinner" /><span>Chargement de la carte</span></div>}><CardDetailPage /></Suspense>} />
-        <Route path="*" element={<Navigate to="/catalog" replace />} />
+        <Route path="*" element={<Navigate to="/shop" replace />} />
       </Route>
     </Routes>
   );

@@ -1,5 +1,6 @@
 import type { Card, Character, Rarity, User, Work } from '@shared/types';
 import { RARITIES } from '@shared/config';
+import { SOLO_START_COINS, SOLO_START_GEMS, soloRequest } from './solo';
 
 /** True only for the GitHub Pages / file-hosted build. The normal app keeps the API. */
 export const STATIC_DEMO = import.meta.env.VITE_STATIC_DEMO === '1';
@@ -12,14 +13,14 @@ export const DEMO_USER: StaticUser = {
   avatar: '◈',
   avatarColor: '#d4af37',
   banner: 'aurora',
-  bio: 'Édition statique du catalogue COLLECTOR.',
-  title: 'Gardien du Seuil',
-  coins: 0,
-  gems: 0,
+  bio: 'Collectionneur solo. Progression sauvegardée dans ce navigateur.',
+  title: 'Collectionneur',
+  coins: SOLO_START_COINS,
+  gems: SOLO_START_GEMS,
   xp: 0,
-  level: 18,
+  level: 1,
   xpIntoLevel: 0,
-  xpForNext: 1000,
+  xpForNext: 120,
   isAdmin: false,
   createdAt: '2026-01-01T00:00:00.000Z',
   theme: 'obsidian',
@@ -38,7 +39,7 @@ interface StaticCounts {
   eventCards: number;
 }
 
-interface StaticData {
+export interface StaticData {
   generatedAt: string;
   counts: StaticCounts;
   works: Work[];
@@ -231,13 +232,11 @@ function search(data: StaticData, rawQuery: string) {
   };
 }
 
-async function staticGet<T>(path: string): Promise<T> {
-  const data = await loadData();
+function staticGet<T>(data: StaticData, path: string): T {
   const url = new URL(path, 'https://collector.static');
   const params = url.searchParams;
   const pathname = url.pathname;
 
-  if (pathname === '/me') return { user: DEMO_USER } as T;
   if (pathname === '/notifications') return [] as T;
   if (pathname === '/catalog/summary') return summary(data) as T;
   if (pathname === '/encyclopedia/stats') {
@@ -265,8 +264,12 @@ async function staticGet<T>(path: string): Promise<T> {
 
 export async function staticRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const method = (init?.method ?? 'GET').toUpperCase();
+  const data = await loadData();
+  const url = new URL(path, 'https://collector.static');
+  const solo = soloRequest(url.pathname, url.searchParams, init, data);
+  if (solo.handled) return solo.value as T;
   if (method !== 'GET') {
-    fail('Cette édition statique est en lecture seule. Les comptes, boosters et le marché demandent la version serveur.', 403);
+    fail('Cette action n’est pas disponible en mode solo.', 403);
   }
-  return staticGet<T>(path);
+  return staticGet<T>(data, path);
 }

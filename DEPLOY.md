@@ -2,7 +2,7 @@
 
 ## Version statique sur GitHub Pages
 
-Le catalogue est disponible **sans serveur** à l'adresse :
+Le site jouable en solo est disponible **sans serveur** à l'adresse :
 
 <https://aless-m28.github.io/Collector/>
 
@@ -16,7 +16,7 @@ Le workflow `.github/workflows/pages.yml` se lance à chaque push sur `main`. Il
 
 Aucun serveur Node, aucune base et aucun proxy d'image ne tournent sur Pages. Les images sont chargées directement depuis AniList, Wikipédia et Fandom. Le routeur utilise l'ancre (`/#/catalog`) pour ne pas dépendre d'une règle de réécriture serveur.
 
-Cette édition est **en lecture seule** : catalogue, catégories, fiches univers, personnages et cartes. Les comptes, favoris, boosters, missions et marché demandent le serveur complet.
+Cette édition est un **mode solo** : catalogue, boosters, marché, collection et inventaire. La progression (coins, gems, cartes, annonces) est sauvegardée dans le navigateur (`localStorage`). Il n'y a ni compte réel, ni échange entre joueurs, ni missions ou classements. Le bouton **Réinitialiser** de la barre latérale efface la sauvegarde.
 
 Pour construire le même site en local :
 

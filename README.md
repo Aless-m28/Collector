@@ -49,6 +49,16 @@ npm run dev
 - Application web : http://localhost:3000 (Vite)
 - API : http://localhost:3001 (proxy `/api` depuis Vite)
 
+### Version locale complète (boosters + marché)
+
+```bash
+npm run local
+```
+
+Cette commande seed la base, compile le client complet, puis démarre le serveur sur http://localhost:3000. Les comptes, les boosters, le marché, les missions et la progression sont actifs.
+
+`npm start` sert le dernier build présent dans `dist/client`. Si ce build vient de `npm run build:static`, l’application est en lecture seule. Utilise `npm run local` pour retrouver les boosters et le marché en local.
+
 La base est créée et seedée automatiquement au premier démarrage si elle est vide. Le catalogue peut être régénéré avec :
 
 ```bash
@@ -65,20 +75,22 @@ npm start
 
 `npm start` sert l'API et le client compilé sur http://localhost:3000. Vérification rapide : `GET /api/health` renvoie `{"ok":true,...}`.
 
-### Version statique, sans serveur
+### Version statique jouable, sans serveur
 
-Le catalogue et les fiches sont aussi disponibles en **site réellement statique** : aucun serveur Node ni SQLite ne tourne à l'exécution. Les données sont exportées une fois dans `public/static-data.json` (généré, non versionné), puis le site est servi par un hébergeur de fichiers comme GitHub Pages.
+Le site public est un **mode solo entièrement statique** : aucun serveur Node ni SQLite ne tourne à l'exécution. Les données du catalogue sont exportées dans `public/static-data.json` (généré, non versionné), puis le site est servi par GitHub Pages.
 
 ```bash
-npm run seed          # crée la base locale si besoin
-npm run build:static  # exporte les données + build dans dist/client
+npm run seed           # crée la base locale si besoin
+npm run build:static   # exporte les données + build dans dist/client
 npm run preview:static # vérifie le build sur http://localhost:4173
 ```
 
-- Pages disponibles : la Sphère, les catégories, les univers, les personnages et les cartes.
+- Pages disponibles : la Boutique, les boosters, le Marché, la Collection, l'Inventaire et toute la Sphère.
+- Les boosters sont tirés localement avec les mêmes probabilités, la garantie Rare et le pity. Le marché propose des annonces de collectionneurs, des achats directs et des enchères ; les cartes de l'inventaire peuvent être mises en vente.
+- La progression est sauvegardée dans le `localStorage` du navigateur : coins, gems, cartes, numéros de série, annonces et historique. Le bouton **Réinitialiser** de la barre latérale efface la sauvegarde.
+- Cette édition est solo : pas de compte réel, pas d'échange entre joueurs, pas de missions ni de classements. La version complète reste disponible en local avec `npm run local` ou `npm run dev`.
 - Les images externes sont chargées directement par le navigateur ; il n'y a pas de proxy `/api/image`.
-- Les comptes, favoris, boosters, missions et marché sont **désactivés** : cette édition est en lecture seule. La version complète reste disponible avec `npm run dev` ou `npm start`.
-- GitHub Pages est déployé par `.github/workflows/pages.yml` après chaque push sur `main`, à l'adresse `https://aless-m28.github.io/Collector/`. Le build utilise `VITE_BASE=/Collector/` et un routeur à ancre (`#/catalog`) pour fonctionner sans règle de réécriture serveur.
+- GitHub Pages est déployé par `.github/workflows/pages.yml` après chaque push sur `main`, à l'adresse `https://aless-m28.github.io/Collector/`. Le build utilise `VITE_BASE=/Collector/` et un routeur à ancre (`#/shop`) pour fonctionner sans règle de réécriture serveur.
 
 ### Variables d'environnement
 

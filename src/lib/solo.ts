@@ -1,0 +1,1023 @@
+import type {
+  Booster, Card, CollectionStats, Listing, PackCardResult, PackOpening, Rarity, User, WorkCompletion,
+} from '@shared/types';
+import { RARITIES, levelFromXp } from '@shared/config';
+import type { StaticData } from './staticData';
+
+/**
+ * Solo mode for the static build: boosters, market, collection and inventory
+ * run entirely in the browser. Progress is saved in localStorage.
+ */
+
+export const SOLO_START_COINS = 4500;
+export const SOLO_START_GEMS = 40;
+const STORAGE_KEY = 'collector_solo_v1';
+const PITY_THRESHOLD = 30;
+const FEE_RATE = 0.05;
+const RARITY_ORDER: Rarity[] = [...RARITIES];
+
+interface SoloCopy {
+  userCardId: number;
+  cardId: number;
+  serial: number | null;
+  obtainedAt: string;
+  source: string;
+  favorite: boolean;
+}
+
+interface SoloBid {
+  id: number;
+  amount: number;
+  createdAt: string;
+}
+
+interface SoloListing {
+  id: number;
+  kind: 'fixed' | 'auction';
+  price: number;
+  highestBid: number | null;
+  highestBidder: 'you' | null;
+  endsAt: string | null;
+  createdAt: string;
+  status: 'active' | 'sold' | 'expired' | 'cancelled';
+  cardId: number;
+  userCardId: number | null;
+  seller: 'you' | string;
+  sellerAvatar: string;
+  sellerColor: string;
+  bids: SoloBid[];
+}
+
+interface SoloTransaction {
+  id: number;
+  kind: 'sale' | 'auction';
+  price: number;
+  fee: number;
+  buyer: string;
+  seller: string;
+  cardId: number;
+  createdAt: string;
+}
+
+interface SoloState {
+  version: 1;
+  coins: number;
+  gems: number;
+  xp: number;
+  copies: SoloCopy[];
+  pity: Record<string, number>;
+  packCounts: Record<string, number>;
+  serialIssued: Record<string, number>;
+  favorites: number[];
+  listings: SoloListing[];
+  seedListings: SoloListing[];
+  transactions: SoloTransaction[];
+  watch: number[];
+  claims: number[];
+  seeded: boolean;
+  nextUserCardId: number;
+  nextListingId: number;
+  nextTxId: number;
+}
+
+interface SoloBoosterDef {
+  slug: string;
+  name: string;
+  category: string;
+  description: string;
+  priceCoins: number;
+  priceGems: number;
+  cardsPerPack: number;
+  odds: Record<string, number>;
+  art: string;
+  featuredSlug?: string;
+}
+
+const BASE_ODDS: Record<string, number> = { common: 4200, uncommon: 2600, rare: 1600, epic: 780, legendary: 380, mythic: 140, ancient: 45, divine: 14, secret: 4 };
+const CHARACTER_ODDS: Record<string, number> = { common: 2900, uncommon: 2400, rare: 1900, epic: 1150, legendary: 650, mythic: 300, ancient: 110, divine: 35, secret: 10 };
+const MULTIVERSE_ODDS: Record<string, number> = { common: 3300, uncommon: 2700, rare: 1800, epic: 950, legendary: 500, mythic: 220, ancient: 80, divine: 25, secret: 8 };
+const PREMIUM_ODDS: Record<string, number> = { common: 0, uncommon: 0, rare: 2600, epic: 3000, legendary: 1900, mythic: 900, ancient: 380, divine: 120, secret: 35 };
+const EVENT_ODDS: Record<string, number> = { common: 2400, uncommon: 2600, rare: 2100, epic: 1400, legendary: 700, mythic: 300, ancient: 110, divine: 40, secret: 12 };
+
+const BOOSTERS: SoloBoosterDef[] = [
+  { slug: 'anime-sceau', name: 'Sceau Anime', category: 'anime', description: "L'essence des grands anime, scellée dans cinq cartes. Une porte vers les mondes animés.", priceCoins: 450, priceGems: 12, cardsPerPack: 5, odds: BASE_ODDS, art: 'anime', featuredSlug: undefined },
+  { slug: 'manga-encre', name: 'Encre & Légende', category: 'manga', description: 'Le trait noir et l’or du manga. Chaque page cache une relique.', priceCoins: 420, priceGems: 12, cardsPerPack: 5, odds: BASE_ODDS, art: 'manga' },
+  { slug: 'nexus-gaming', name: 'Nexus Gaming', category: 'gaming', description: 'Des mondes jouables aux réalités infinies. Le pack des univers vidéoludiques.', priceCoins: 480, priceGems: 12, cardsPerPack: 5, odds: BASE_ODDS, art: 'gaming' },
+  { slug: 'portraits-multivers', name: 'Portraits du Multivers', category: 'characters', description: 'Uniquement des personnages. Les visages qui font basculer les mondes.', priceCoins: 550, priceGems: 15, cardsPerPack: 5, odds: CHARACTER_ODDS, art: 'character' },
+  { slug: 'multivers-eclate', name: 'Multivers Éclaté', category: 'multiverse', description: 'Toutes les dimensions dans un seul sceau. Six cartes, toutes les catégories.', priceCoins: 800, priceGems: 20, cardsPerPack: 6, odds: MULTIVERSE_ODDS, art: 'multiverse' },
+  { slug: 'relique-du-vide', name: 'Relique du Vide', category: 'premium', description: 'Sept cartes, aucune commune. Le booster des collectionneurs exigeants.', priceCoins: 0, priceGems: 55, cardsPerPack: 7, odds: PREMIUM_ODDS, art: 'void' },
+  { slug: 'eclipse', name: 'Sceau Éclipse', category: 'event', description: "Le booster limité de l'Éclipse du Multivers. Cartes exclusives à série numérotée.", priceCoins: 550, priceGems: 16, cardsPerPack: 5, odds: EVENT_ODDS, art: 'eclipse' },
+  { slug: 'neo-tokyo', name: 'Sceau Néo-Tokyo', category: 'event', description: 'Le booster de l’événement Néon de Néo-Tokyo. Univers cyber et néons.', priceCoins: 500, priceGems: 15, cardsPerPack: 5, odds: EVENT_ODDS, art: 'neon' },
+  { slug: 'lames-crepuscule', name: 'Sceau des Lames', category: 'event', description: 'Le booster de l’événement Lames du Crépuscule. Duel et honneur.', priceCoins: 500, priceGems: 15, cardsPerPack: 5, odds: EVENT_ODDS, art: 'blades' },
+];
+
+const SELLERS = [
+  { name: 'Kitsune', avatar: '狐', color: '#ff7a45' },
+  { name: 'Nyx', avatar: '☾', color: '#a678ff' },
+  { name: 'Orion', avatar: '✦', color: '#4fa8ff' },
+  { name: 'Sable', avatar: '砂', color: '#5ff0d0' },
+  { name: 'Mira', avatar: '◇', color: '#ff5ea8' },
+  { name: 'Aether', avatar: '◈', color: '#d4af37' },
+];
+
+let memoryState: SoloState | null = null;
+
+function fail(message: string, status = 400): never {
+  const error = new Error(message) as Error & { status: number };
+  error.status = status;
+  throw error;
+}
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+function freshState(): SoloState {
+  return {
+    version: 1,
+    coins: SOLO_START_COINS,
+    gems: SOLO_START_GEMS,
+    xp: 0,
+    copies: [],
+    pity: {},
+    packCounts: {},
+    serialIssued: {},
+    favorites: [],
+    listings: [],
+    seedListings: [],
+    transactions: [],
+    watch: [],
+    claims: [],
+    seeded: false,
+    nextUserCardId: 1,
+    nextListingId: 1000,
+    nextTxId: 1,
+  };
+}
+
+function loadState(): SoloState {
+  if (memoryState) return memoryState;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as SoloState;
+      if (parsed && parsed.version === 1 && Array.isArray(parsed.copies)) {
+        memoryState = { ...freshState(), ...parsed };
+        return memoryState;
+      }
+    }
+  } catch {
+    /* private mode or corrupted save */
+  }
+  memoryState = freshState();
+  return memoryState;
+}
+
+function saveState(state: SoloState): void {
+  memoryState = state;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    /* the game keeps running in memory when storage is full or blocked */
+  }
+}
+
+export function soloReset(): void {
+  memoryState = freshState();
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+function mulberry32(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function rank(rarity: Rarity): number {
+  return RARITY_ORDER.indexOf(rarity);
+}
+
+function baseCard(card: Card): boolean {
+  return card.serialMax === null;
+}
+
+function eventCard(card: Card): boolean {
+  return card.serialMax !== null || /Édition limitée/i.test(card.edition);
+}
+
+function feeFor(price: number): number {
+  return Math.max(1, Math.round(price * FEE_RATE));
+}
+
+function addCopy(state: SoloState, cardId: number, source: string, serial: number | null): SoloCopy {
+  const copy: SoloCopy = {
+    userCardId: state.nextUserCardId++,
+    cardId,
+    serial,
+    obtainedAt: nowIso(),
+    source,
+    favorite: false,
+  };
+  state.copies.push(copy);
+  return copy;
+}
+
+function addXp(state: SoloState, amount: number): { leveledUp: boolean; level: number; coins: number; gems: number } {
+  state.xp += amount;
+  const before = levelFromXp(state.xp - amount).level;
+  const after = levelFromXp(state.xp).level;
+  let coins = 0;
+  let gems = 0;
+  for (let level = before + 1; level <= after; level += 1) {
+    coins += 150 + level * 25;
+    gems += 2 + Math.floor(level / 3);
+  }
+  state.coins += coins;
+  state.gems += gems;
+  return { leveledUp: after > before, level: after, coins, gems };
+}
+
+function seedStarterCards(state: SoloState, data: StaticData): void {
+  if (state.copies.length > 0 || state.seeded) return;
+  const random = mulberry32(20261212);
+  const pool = data.cards.filter((card) => baseCard(card) && ['common', 'uncommon', 'rare'].includes(card.rarity));
+  const picked = new Set<number>();
+  let guard = 0;
+  while (picked.size < 12 && guard < 800 && pool.length > 0) {
+    guard += 1;
+    const card = pool[Math.floor(random() * pool.length)];
+    if (picked.has(card.id)) continue;
+    picked.add(card.id);
+    addCopy(state, card.id, 'starter', null);
+  }
+  saveState(state);
+}
+
+function seedMarket(state: SoloState, data: StaticData): void {
+  if (state.seeded) return;
+  const random = mulberry32(91377);
+  const pool = data.cards.filter(baseCard);
+  const byRarity = new Map<Rarity, Card[]>();
+  for (const card of pool) {
+    const list = byRarity.get(card.rarity) ?? [];
+    list.push(card);
+    byRarity.set(card.rarity, list);
+  }
+  const plan: { rarity: Rarity; auction?: boolean }[] = [
+    { rarity: 'common' }, { rarity: 'common' }, { rarity: 'uncommon' }, { rarity: 'uncommon' },
+    { rarity: 'rare' }, { rarity: 'rare' }, { rarity: 'rare' }, { rarity: 'rare' },
+    { rarity: 'epic' }, { rarity: 'epic' }, { rarity: 'epic' }, { rarity: 'legendary' },
+    { rarity: 'legendary' }, { rarity: 'mythic' }, { rarity: 'uncommon' },
+    { rarity: 'epic', auction: true }, { rarity: 'legendary', auction: true },
+  ];
+  const used = new Set<number>();
+  const listings: SoloListing[] = [];
+  const startedAt = Date.now() - 3600000;
+  plan.forEach((entry, index) => {
+    const candidates = (byRarity.get(entry.rarity) ?? []).filter((card) => !used.has(card.id));
+    if (candidates.length === 0) return;
+    const card = candidates[Math.floor(random() * candidates.length)];
+    used.add(card.id);
+    const seller = SELLERS[index % SELLERS.length];
+    const price = Math.max(30, Math.round((card.value * (0.85 + random() * 0.55)) / 5) * 5);
+    listings.push({
+      id: index + 1,
+      kind: entry.auction ? 'auction' : 'fixed',
+      price: entry.auction ? Math.max(25, Math.round(price * 0.7)) : price,
+      highestBid: null,
+      highestBidder: null,
+      endsAt: entry.auction ? new Date(startedAt + (index === 15 ? 8 : 22) * 3600000).toISOString() : null,
+      createdAt: new Date(startedAt - index * 1800000).toISOString(),
+      status: 'active',
+      cardId: card.id,
+      userCardId: null,
+      seller: seller.name,
+      sellerAvatar: seller.avatar,
+      sellerColor: seller.color,
+      bids: [],
+    });
+  });
+  state.seedListings = listings;
+  state.seeded = true;
+  saveState(state);
+}
+
+function allListings(state: SoloState): SoloListing[] {
+  return [...state.seedListings, ...state.listings];
+}
+
+function settleAuctions(state: SoloState, data: StaticData): void {
+  const cardsById = new Map(data.cards.map((card) => [card.id, card]));
+  let changed = false;
+  for (const listing of allListings(state)) {
+    if (listing.kind !== 'auction' || listing.status !== 'active' || !listing.endsAt) continue;
+    if (new Date(listing.endsAt).getTime() > Date.now()) continue;
+    changed = true;
+    if (listing.highestBidder === 'you') {
+      listing.status = 'sold';
+      const card = cardsById.get(listing.cardId);
+      if (card) {
+        addCopy(state, listing.cardId, 'market', null);
+        const fee = feeFor(listing.highestBid ?? 0);
+        state.transactions.push({
+          id: state.nextTxId++,
+          kind: 'auction',
+          price: listing.highestBid ?? 0,
+          fee,
+          buyer: 'Aether',
+          seller: listing.seller,
+          cardId: listing.cardId,
+          createdAt: nowIso(),
+        });
+        addXp(state, 25);
+      }
+    } else {
+      listing.status = 'expired';
+    }
+  }
+  if (changed) saveState(state);
+}
+
+function userFor(state: SoloState): User {
+  const level = levelFromXp(state.xp);
+  return {
+    id: 0,
+    username: 'Aether',
+    avatar: '◈',
+    avatarColor: '#d4af37',
+    banner: 'aurora',
+    bio: 'Collectionneur solo. Progression sauvegardée dans ce navigateur.',
+    title: 'Collectionneur',
+    coins: state.coins,
+    gems: state.gems,
+    xp: state.xp,
+    level: level.level,
+    xpIntoLevel: level.into,
+    xpForNext: level.next,
+    isAdmin: false,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    theme: 'obsidian',
+    settings: { reducedMotion: false, sound: false, compact: false },
+    favoriteWork: null,
+  };
+}
+
+function cardWithOwner(card: Card, copy?: SoloCopy): Card {
+  return {
+    ...card,
+    ...(copy ? { userCardId: copy.userCardId, serial: copy.serial, obtainedAt: copy.obtainedAt } : {}),
+  };
+}
+
+function listingView(state: SoloState, listing: SoloListing, cardsById: Map<number, Card>): Listing {
+  const card = cardsById.get(listing.cardId);
+  if (!card) fail('Carte de l’annonce introuvable', 404);
+  return {
+    id: listing.id,
+    kind: listing.kind,
+    price: listing.price,
+    buyout: null,
+    highestBid: listing.highestBid,
+    bidsCount: listing.bids.length,
+    offersCount: 0,
+    endsAt: listing.endsAt,
+    createdAt: listing.createdAt,
+    status: listing.status,
+    seller: {
+      id: listing.seller === 'you' ? 0 : undefined,
+      username: listing.seller === 'you' ? 'Aether' : listing.seller,
+      avatar: listing.seller === 'you' ? '◈' : listing.sellerAvatar,
+      avatarColor: listing.seller === 'you' ? '#d4af37' : listing.sellerColor,
+      level: listing.seller === 'you' ? levelFromXp(state.xp).level : 12,
+    },
+    card: cardWithOwner(card),
+    userCardId: listing.userCardId ?? -listing.id,
+    watched: state.watch.includes(listing.id),
+    mine: listing.seller === 'you',
+  };
+}
+
+function boosterPool(def: SoloBoosterDef, state: SoloState, data: StaticData): Card[] {
+  const maxed = (card: Card) => card.serialMax !== null && (state.serialIssued[card.id] ?? 0) >= card.serialMax;
+  const pool = data.cards.filter((card) => {
+    if (maxed(card)) return false;
+    if (def.category === 'event') return eventCard(card);
+    if (eventCard(card)) return false;
+    if (def.category === 'anime') return card.workKind === 'anime';
+    if (def.category === 'manga') return card.workKind === 'manga';
+    if (def.category === 'gaming') return card.workKind === 'game';
+    if (def.category === 'characters') return card.characterId !== null;
+    if (def.category === 'premium') return rank(card.rarity) >= 2;
+    return true;
+  });
+  return pool;
+}
+
+function pickRarity(odds: Record<string, number>): Rarity {
+  let total = 0;
+  for (const rarity of RARITY_ORDER) total += Math.max(0, odds[rarity] ?? 0);
+  if (total <= 0) return 'common';
+  let roll = Math.random() * total;
+  for (const rarity of RARITY_ORDER) {
+    roll -= Math.max(0, odds[rarity] ?? 0);
+    if (roll <= 0) return rarity;
+  }
+  return 'common';
+}
+
+function boosterView(def: SoloBoosterDef, state: SoloState, data: StaticData): Booster {
+  const featured = def.featuredSlug ? data.works.find((work) => work.slug === def.featuredSlug) : null;
+  return {
+    id: BOOSTERS.findIndex((entry) => entry.slug === def.slug) + 1,
+    slug: def.slug,
+    name: def.name,
+    category: def.category,
+    description: def.description,
+    priceCoins: def.priceCoins,
+    priceGems: def.priceGems,
+    cardsPerPack: def.cardsPerPack,
+    odds: def.odds,
+    art: def.art,
+    active: true,
+    limitedUntil: null,
+    packCount: state.packCounts[def.slug] ?? 0,
+    featuredWork: featured ? { slug: featured.slug, name: featured.name } : null,
+  };
+}
+
+function collectionStats(state: SoloState, data: StaticData): CollectionStats {
+  const counts = new Map<number, number>();
+  for (const copy of state.copies) counts.set(copy.cardId, (counts.get(copy.cardId) ?? 0) + 1);
+  const byRarity = Object.fromEntries(RARITIES.map((rarity) => [rarity, 0])) as Record<Rarity, number>;
+  const byVariant: Record<string, number> = {};
+  const byKind: Record<string, number> = { anime: 0, manga: 0, game: 0 };
+  let totalValue = 0;
+  let divine = 0;
+  let secret = 0;
+  const works = new Set<number>();
+  const characters = new Set<number>();
+  const cardById = new Map(data.cards.map((card) => [card.id, card]));
+  for (const copy of state.copies) {
+    const card = cardById.get(copy.cardId);
+    if (!card) continue;
+    totalValue += card.value;
+    byRarity[card.rarity] += 1;
+    byVariant[card.variant] = (byVariant[card.variant] ?? 0) + 1;
+    byKind[card.workKind] = (byKind[card.workKind] ?? 0) + 1;
+    if (card.rarity === 'divine') divine += 1;
+    if (card.rarity === 'secret') secret += 1;
+    works.add(card.workId);
+    if (card.characterId) characters.add(card.characterId);
+  }
+  const unique = counts.size;
+  const baseTotal = data.cards.filter(baseCard).length;
+  const favoriteCards = new Set(state.favorites);
+  for (const copy of state.copies) if (copy.favorite) favoriteCards.add(copy.cardId);
+  return {
+    cardsOwned: state.copies.length,
+    uniqueCards: unique,
+    totalValue,
+    catalogSize: baseTotal,
+    completion: baseTotal > 0 ? Math.round((unique / baseTotal) * 1000) / 10 : 0,
+    duplicates: Math.max(0, state.copies.length - unique),
+    divineCount: divine,
+    secretCount: secret,
+    mythicCount: state.copies.filter((copy) => {
+      const card = cardById.get(copy.cardId);
+      return card ? rank(card.rarity) >= 5 : false;
+    }).length,
+    worksCompleted: completions(state, data).filter((work) => work.percent >= 100).length,
+    byRarity,
+    byVariant: byVariant as CollectionStats['byVariant'],
+    byKind: byKind as CollectionStats['byKind'],
+    favorites: favoriteCards.size,
+    discoveredCharacters: characters.size,
+    discoveredWorks: works.size,
+    totalCharacters: data.counts.characters,
+    totalWorks: data.counts.works,
+  };
+}
+
+function completions(state: SoloState, data: StaticData): WorkCompletion[] {
+  const counts = new Map<number, number>();
+  for (const copy of state.copies) counts.set(copy.cardId, (counts.get(copy.cardId) ?? 0) + 1);
+  const ownedByWork = new Map<number, number>();
+  const totalByWork = new Map<number, number>();
+  for (const card of data.cards) {
+    if (!baseCard(card)) continue;
+    totalByWork.set(card.workId, (totalByWork.get(card.workId) ?? 0) + 1);
+    if ((counts.get(card.id) ?? 0) > 0) ownedByWork.set(card.workId, (ownedByWork.get(card.workId) ?? 0) + 1);
+  }
+  return data.works
+    .map((work) => {
+      const total = totalByWork.get(work.id) ?? 0;
+      const owned = ownedByWork.get(work.id) ?? 0;
+      return {
+        id: work.id,
+        slug: work.slug,
+        name: work.name,
+        kind: work.kind,
+        palette: work.palette,
+        glyph: work.glyph,
+        owned,
+        total,
+        percent: total > 0 ? Math.round((owned / total) * 1000) / 10 : 0,
+        claimed: state.claims.includes(work.id),
+        rewardGems: 15 + Math.round(work.popularity / 4),
+        rewardCoins: 400 + work.popularity * 12,
+        rewardTitle: `${work.name} — Sceau complet`,
+      };
+    })
+    .filter((work) => work.total > 0);
+}
+
+export interface SoloRequestResult {
+  handled: boolean;
+  value?: unknown;
+}
+
+function parseBody(init?: RequestInit): any {
+  if (!init?.body) return {};
+  try {
+    return JSON.parse(String(init.body));
+  } catch {
+    return {};
+  }
+}
+
+export function soloRequest(pathname: string, search: URLSearchParams, init: RequestInit | undefined, data: StaticData): SoloRequestResult {
+  const method = (init?.method ?? 'GET').toUpperCase();
+  const state = loadState();
+  seedStarterCards(state, data);
+  const cardsById = new Map(data.cards.map((card) => [card.id, card]));
+
+  if (pathname === '/me') {
+    return { handled: true, value: { user: userFor(state) } };
+  }
+
+  if (pathname === '/boosters' && method === 'GET') {
+    return { handled: true, value: BOOSTERS.map((def) => boosterView(def, state, data)) };
+  }
+
+  if (pathname === '/boosters/pity' && method === 'GET') {
+    return { handled: true, value: { threshold: PITY_THRESHOLD, counters: { ...state.pity } } };
+  }
+
+  const openMatch = pathname.match(/^\/boosters\/([^/]+)\/open$/);
+  if (openMatch && method === 'POST') {
+    const slug = decodeURIComponent(openMatch[1]);
+    const def = BOOSTERS.find((entry) => entry.slug === slug);
+    if (!def) fail('Booster introuvable', 404);
+    const body = parseBody(init);
+    const currency = body.currency === 'gems' ? 'gems' : 'coins';
+    const costCoins = currency === 'coins' ? def.priceCoins : 0;
+    const costGems = currency === 'gems' ? def.priceGems : 0;
+    if (currency === 'gems' && def.priceGems <= 0) fail('Ce booster ne s’achète pas en gems.');
+    if (state.coins < costCoins) fail('Coins insuffisants.');
+    if (state.gems < costGems) fail('Gems insuffisants.');
+    const pool = boosterPool(def, state, data);
+    if (pool.length === 0) fail('Ce booster est momentanément vide.');
+    const byRarity = new Map<Rarity, Card[]>();
+    for (const card of pool) {
+      const list = byRarity.get(card.rarity) ?? [];
+      list.push(card);
+      byRarity.set(card.rarity, list);
+    }
+    state.coins -= costCoins;
+    state.gems -= costGems;
+    const counter = state.pity[slug] ?? 0;
+    const pityForced = counter + 1 >= PITY_THRESHOLD;
+    const draws: PackCardResult[] = [];
+    for (let index = 0; index < def.cardsPerPack; index += 1) {
+      let rarity = pickRarity(def.odds);
+      if (index === def.cardsPerPack - 1 && rank(rarity) < 2) rarity = 'rare';
+      if (pityForced && index === def.cardsPerPack - 1) rarity = 'mythic';
+      let candidates = byRarity.get(rarity) ?? [];
+      let fallback = rank(rarity);
+      while (candidates.length === 0 && fallback > 0) {
+        fallback -= 1;
+        candidates = byRarity.get(RARITY_ORDER[fallback]) ?? [];
+      }
+      if (candidates.length === 0) continue;
+      const card = candidates[Math.floor(Math.random() * candidates.length)];
+      let serial: number | null = null;
+      if (card.serialMax !== null) {
+        const issued = state.serialIssued[card.id] ?? 0;
+        if (issued >= card.serialMax) continue;
+        serial = issued + 1;
+        state.serialIssued[card.id] = serial;
+      }
+      const isNew = !state.copies.some((copy) => copy.cardId === card.id);
+      const copy = addCopy(state, card.id, 'booster', serial);
+      draws.push({ userCardId: copy.userCardId, serial, isNew, card: cardWithOwner(card, copy) });
+    }
+    const best = draws.reduce((max, draw) => Math.max(max, rank(draw.card.rarity)), 0);
+    state.pity[slug] = best >= 4 ? 0 : counter + 1;
+    state.packCounts[slug] = (state.packCounts[slug] ?? 0) + 1;
+    const xpGained = draws.reduce((sum, draw) => sum + 8 + rank(draw.card.rarity) * 5, 0);
+    const progression = addXp(state, xpGained);
+    saveState(state);
+    const opening: PackOpening = {
+      openingId: state.packCounts[slug],
+      booster: { slug: def.slug, name: def.name, art: def.art },
+      cards: draws,
+      pity: { counter: state.pity[slug], threshold: PITY_THRESHOLD },
+      xpGained,
+      leveledUp: progression.leveledUp,
+      newLevel: progression.level,
+    };
+    return { handled: true, value: opening };
+  }
+
+  if (pathname === '/collection/stats' && method === 'GET') {
+    return { handled: true, value: collectionStats(state, data) };
+  }
+
+  if (pathname === '/collection/completions' && method === 'GET') {
+    return { handled: true, value: completions(state, data) };
+  }
+
+  if (pathname === '/collection/favorite' && method === 'POST') {
+    const cardId = Number(parseBody(init).cardId);
+    toggleFavorite(state, cardId);
+    return { handled: true, value: { ok: true } };
+  }
+
+  const favoriteCardMatch = pathname.match(/^\/collection\/favorite-card\/(\d+)$/);
+  if (favoriteCardMatch && method === 'POST') {
+    toggleFavorite(state, Number(favoriteCardMatch[1]));
+    return { handled: true, value: { ok: true } };
+  }
+
+  const favoriteCopyMatch = pathname.match(/^\/collection\/copy\/(\d+)\/favorite$/);
+  if (favoriteCopyMatch && method === 'POST') {
+    const copy = state.copies.find((entry) => entry.userCardId === Number(favoriteCopyMatch[1]));
+    if (!copy) fail('Exemplaire introuvable', 404);
+    copy.favorite = !copy.favorite;
+    saveState(state);
+    return { handled: true, value: { ok: true } };
+  }
+
+  const claimMatch = pathname.match(/^\/collection\/claim\/(\d+)$/);
+  if (claimMatch && method === 'POST') {
+    const workId = Number(claimMatch[1]);
+    const row = completions(state, data).find((work) => work.id === workId);
+    if (!row) fail('Collection introuvable', 404);
+    if (row.percent < 100) fail('Cette collection n’est pas complète.');
+    if (row.claimed) fail('Récompense déjà réclamée.');
+    state.claims.push(workId);
+    state.gems += row.rewardGems;
+    state.coins += row.rewardCoins;
+    addXp(state, 250);
+    saveState(state);
+    return { handled: true, value: { gems: row.rewardGems, coins: row.rewardCoins } };
+  }
+
+  if (pathname === '/collection' && method === 'GET') {
+    return { handled: true, value: collectionList(state, data, search) };
+  }
+
+  if (pathname === '/inventory' && method === 'GET') {
+    return { handled: true, value: inventoryList(state, data, search) };
+  }
+
+  if (pathname === '/market' && method === 'GET') {
+    seedMarket(state, data);
+    settleAuctions(state, data);
+    return { handled: true, value: marketList(state, data, search) };
+  }
+
+  if (pathname === '/market/mine' && method === 'GET') {
+    seedMarket(state, data);
+    settleAuctions(state, data);
+    return { handled: true, value: marketMine(state, data) };
+  }
+
+  if (pathname === '/market/history' && method === 'GET') {
+    const page = Math.max(1, Number(search.get('page') ?? 1) || 1);
+    const perPage = 20;
+    const sales = [...state.transactions].reverse().map((transaction) => {
+      const card = cardsById.get(transaction.cardId);
+      return {
+        id: transaction.id,
+        price: transaction.price,
+        fee: transaction.fee,
+        createdAt: transaction.createdAt,
+        buyer: transaction.buyer,
+        seller: transaction.seller,
+        card: card ? { id: card.id, name: card.name, rarity: card.rarity, variant: card.variant, workName: card.workName } : null,
+      };
+    });
+    return { handled: true, value: { sales: sales.slice((page - 1) * perPage, page * perPage), total: sales.length, pages: Math.max(1, Math.ceil(sales.length / perPage)) } };
+  }
+
+  if (pathname === '/market/list' && method === 'POST') {
+    const body = parseBody(init);
+    const copy = state.copies.find((entry) => entry.userCardId === Number(body.userCardId));
+    if (!copy) fail('Carte introuvable dans ton inventaire', 404);
+    if (state.listings.some((listing) => listing.status === 'active' && listing.userCardId === copy.userCardId)) fail('Cette carte est déjà en vente.', 409);
+    const kind = body.kind === 'auction' ? 'auction' : 'fixed';
+    const price = Math.floor(Number(body.price));
+    if (!Number.isFinite(price) || price < 1) fail('Prix invalide.');
+    const hours = Math.min(168, Math.max(1, Math.floor(Number(body.hours) || 24)));
+    const listing: SoloListing = {
+      id: state.nextListingId++,
+      kind,
+      price,
+      highestBid: null,
+      highestBidder: null,
+      endsAt: kind === 'auction' ? new Date(Date.now() + hours * 3600000).toISOString() : null,
+      createdAt: nowIso(),
+      status: 'active',
+      cardId: copy.cardId,
+      userCardId: copy.userCardId,
+      seller: 'you',
+      sellerAvatar: '◈',
+      sellerColor: '#d4af37',
+      bids: [],
+    };
+    state.listings.push(listing);
+    saveState(state);
+    return { handled: true, value: { id: listing.id } };
+  }
+
+  const listingMatch = pathname.match(/^\/market\/listings\/(\d+)$/);
+  if (listingMatch && method === 'GET') {
+    seedMarket(state, data);
+    settleAuctions(state, data);
+    const listing = allListings(state).find((entry) => entry.id === Number(listingMatch[1]));
+    if (!listing) fail('Annonce introuvable', 404);
+    const view = listingView(state, listing, cardsById);
+    const bids = listing.bids.map((bid, index) => ({
+      id: index + 1,
+      bidder: 'Aether',
+      avatar: '◈',
+      avatarColor: '#d4af37',
+      amount: bid.amount,
+      status: listing.status === 'sold' ? 'won' : 'active',
+      createdAt: bid.createdAt,
+    }));
+    const sellerSales = state.transactions.filter((transaction) => transaction.seller === view.seller.username);
+    return {
+      handled: true,
+      value: {
+        listing: view,
+        bids,
+        offers: [],
+        sellerStats: { sales: sellerSales.length, revenue: sellerSales.reduce((sum, transaction) => sum + transaction.price, 0) },
+      },
+    };
+  }
+
+  if (listingMatch && method === 'DELETE') {
+    const listing = state.listings.find((entry) => entry.id === Number(listingMatch[1]) && entry.seller === 'you');
+    if (!listing) fail('Annonce introuvable', 404);
+    if (listing.status !== 'active') fail('Annonce déjà clôturée.');
+    if (listing.kind === 'auction' && listing.highestBidder) fail('Des enchères sont en cours. Attends la fin de l’enchère.');
+    listing.status = 'cancelled';
+    saveState(state);
+    return { handled: true, value: { ok: true } };
+  }
+
+  const buyMatch = pathname.match(/^\/market\/listings\/(\d+)\/buy$/);
+  if (buyMatch && method === 'POST') {
+    seedMarket(state, data);
+    settleAuctions(state, data);
+    const listing = allListings(state).find((entry) => entry.id === Number(buyMatch[1]));
+    if (!listing || listing.status !== 'active') fail('Annonce introuvable ou clôturée', 404);
+    if (listing.seller === 'you') fail('Tu ne peux pas acheter ta propre carte.');
+    if (listing.kind === 'auction') fail('Cette annonce est une enchère. Place une offre d’enchère.');
+    if (state.coins < listing.price) fail('Coins insuffisants.');
+    const card = cardsById.get(listing.cardId);
+    if (!card) fail('Carte introuvable', 404);
+    state.coins -= listing.price;
+    listing.status = 'sold';
+    addCopy(state, listing.cardId, 'market', null);
+    state.transactions.push({
+      id: state.nextTxId++,
+      kind: 'sale',
+      price: listing.price,
+      fee: feeFor(listing.price),
+      buyer: 'Aether',
+      seller: listing.seller,
+      cardId: listing.cardId,
+      createdAt: nowIso(),
+    });
+    addXp(state, 20);
+    saveState(state);
+    return { handled: true, value: { ok: true, price: listing.price } };
+  }
+
+  const bidMatch = pathname.match(/^\/market\/listings\/(\d+)\/bids$/);
+  if (bidMatch && method === 'POST') {
+    seedMarket(state, data);
+    settleAuctions(state, data);
+    const listing = allListings(state).find((entry) => entry.id === Number(bidMatch[1]));
+    if (!listing || listing.status !== 'active' || listing.kind !== 'auction') fail('Enchère introuvable', 404);
+    if (listing.seller === 'you') fail('Tu ne peux pas enchérir sur ta propre carte.');
+    if (listing.endsAt && new Date(listing.endsAt).getTime() <= Date.now()) fail('Enchère terminée.');
+    const amount = Math.floor(Number(parseBody(init).amount));
+    const minimum = listing.highestBid ? listing.highestBid + Math.max(1, Math.round(listing.price * 0.05)) : listing.price;
+    if (!Number.isFinite(amount) || amount < minimum) fail(`Enchère minimale : ${minimum.toLocaleString('fr-FR')} coins`);
+    if (state.coins < amount) fail('Coins insuffisants.');
+    if (listing.highestBidder === 'you' && listing.highestBid) state.coins += listing.highestBid;
+    state.coins -= amount;
+    listing.highestBid = amount;
+    listing.highestBidder = 'you';
+    listing.bids.push({ id: listing.bids.length + 1, amount, createdAt: nowIso() });
+    saveState(state);
+    return { handled: true, value: { ok: true } };
+  }
+
+  if (pathname === '/market/watch' && method === 'POST') {
+    const body = parseBody(init);
+    if (body.targetType !== 'listing') return { handled: true, value: { watched: false } };
+    const id = Number(body.targetId);
+    const index = state.watch.indexOf(id);
+    if (index >= 0) state.watch.splice(index, 1);
+    else state.watch.push(id);
+    saveState(state);
+    return { handled: true, value: { watched: index < 0 } };
+  }
+
+  if (pathname === '/trades' && method === 'GET') {
+    return { handled: true, value: [] };
+  }
+
+  return { handled: false };
+}
+
+function toggleFavorite(state: SoloState, cardId: number): void {
+  if (!Number.isFinite(cardId)) fail('Carte invalide');
+  const index = state.favorites.indexOf(cardId);
+  if (index >= 0) state.favorites.splice(index, 1);
+  else state.favorites.push(cardId);
+  saveState(state);
+}
+
+function collectionList(state: SoloState, data: StaticData, search: URLSearchParams) {
+  const mode = search.get('mode') ?? 'owned';
+  const rarity = search.get('rarity') ?? '';
+  const variant = search.get('variant') ?? '';
+  const kind = search.get('kind') ?? '';
+  const work = search.get('work') ?? '';
+  const q = (search.get('q') ?? '').trim().toLowerCase();
+  const sort = search.get('sort') ?? 'recent';
+  const page = Math.max(1, Number(search.get('page') ?? 1) || 1);
+  const limit = 36;
+  const counts = new Map<number, number>();
+  const lastSeen = new Map<number, string>();
+  for (const copy of state.copies) {
+    counts.set(copy.cardId, (counts.get(copy.cardId) ?? 0) + 1);
+    if (!lastSeen.has(copy.cardId) || copy.obtainedAt > (lastSeen.get(copy.cardId) ?? '')) lastSeen.set(copy.cardId, copy.obtainedAt);
+  }
+  const favorites = new Set(state.favorites);
+  for (const copy of state.copies) if (copy.favorite) favorites.add(copy.cardId);
+  let cards = data.cards.filter((card) => {
+    const owned = counts.get(card.id) ?? 0;
+    if (mode === 'missing' && !baseCard(card)) return false;
+    if (mode === 'owned' && owned === 0) return false;
+    if (mode === 'duplicates' && owned < 2) return false;
+    if (mode === 'favorites' && !favorites.has(card.id)) return false;
+    if (mode === 'missing' && owned > 0) return false;
+    if (rarity && card.rarity !== rarity) return false;
+    if (variant && card.variant !== variant) return false;
+    if (kind && card.workKind !== kind) return false;
+    if (work && card.workSlug !== work) return false;
+    if (q && !`${card.name} ${card.workName} ${card.characterName ?? ''}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  cards = [...cards].sort((a, b) => {
+    if (sort === 'value') return b.value - a.value;
+    if (sort === 'rarity') return rank(b.rarity) - rank(a.rarity);
+    if (sort === 'name') return a.name.localeCompare(b.name, 'fr');
+    return (lastSeen.get(b.id) ?? '').localeCompare(lastSeen.get(a.id) ?? '');
+  });
+  const total = cards.length;
+  const pages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(page, pages);
+  const items = cards.slice((safePage - 1) * limit, safePage * limit).map((card) => ({
+    ...card,
+    owned: counts.get(card.id) ?? 0,
+    copies: counts.get(card.id) ?? 0,
+    favorite: favorites.has(card.id),
+  }));
+  return { items, total, page: safePage, pages };
+}
+
+function inventoryList(state: SoloState, data: StaticData, search: URLSearchParams) {
+  const q = (search.get('q') ?? '').trim().toLowerCase();
+  const rarity = search.get('rarity') ?? '';
+  const filter = search.get('state') ?? '';
+  const page = Math.max(1, Number(search.get('page') ?? 1) || 1);
+  const limit = 24;
+  const cardsById = new Map(data.cards.map((card) => [card.id, card]));
+  const activeListing = new Map<number, SoloListing>();
+  for (const listing of state.listings) {
+    if (listing.status === 'active' && listing.userCardId) activeListing.set(listing.userCardId, listing);
+  }
+  let rows = [...state.copies].sort((a, b) => b.obtainedAt.localeCompare(a.obtainedAt)).filter((copy) => {
+    const card = cardsById.get(copy.cardId);
+    if (!card) return false;
+    if (rarity && card.rarity !== rarity) return false;
+    if (filter === 'free' && activeListing.has(copy.userCardId)) return false;
+    if (filter === 'listed' && !activeListing.has(copy.userCardId)) return false;
+    if (q && !`${card.name} ${card.workName} ${card.characterName ?? ''}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const total = rows.length;
+  const pages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(page, pages);
+  rows = rows.slice((safePage - 1) * limit, safePage * limit);
+  const items = rows.map((copy) => {
+    const card = cardsById.get(copy.cardId)!;
+    const listing = activeListing.get(copy.userCardId);
+    return {
+      ...card,
+      userCardId: copy.userCardId,
+      serial: copy.serial,
+      obtainedAt: copy.obtainedAt,
+      favorite: copy.favorite || state.favorites.includes(copy.cardId),
+      source: copy.source,
+      listing: listing ? { id: listing.id, price: listing.price, kind: listing.kind, endsAt: listing.endsAt } : null,
+    };
+  });
+  return { items, total, page: safePage, pages };
+}
+
+function marketList(state: SoloState, data: StaticData, search: URLSearchParams) {
+  const cardsById = new Map(data.cards.map((card) => [card.id, card]));
+  const q = (search.get('q') ?? '').trim().toLowerCase();
+  const rarity = search.get('rarity') ?? '';
+  const variant = search.get('variant') ?? '';
+  const kind = search.get('kind') ?? '';
+  const work = search.get('work') ?? '';
+  const listingKind = search.get('listingKind') ?? '';
+  const sort = search.get('sort') ?? 'recent';
+  const page = Math.max(1, Number(search.get('page') ?? 1) || 1);
+  const limit = Math.min(48, Math.max(6, Number(search.get('limit') ?? 24) || 24));
+  let listings = allListings(state).filter((listing) => listing.status === 'active');
+  listings = listings.filter((listing) => {
+    const card = cardsById.get(listing.cardId);
+    if (!card) return false;
+    if (q && !`${card.name} ${card.workName} ${card.characterName ?? ''} ${listing.seller}`.toLowerCase().includes(q)) return false;
+    if (rarity && card.rarity !== rarity) return false;
+    if (variant && card.variant !== variant) return false;
+    if (kind && card.workKind !== kind) return false;
+    if (work && card.workSlug !== work) return false;
+    if (listingKind === 'auction' && listing.kind !== 'auction') return false;
+    if (listingKind === 'fixed' && listing.kind !== 'fixed') return false;
+    return true;
+  });
+  listings = [...listings].sort((a, b) => {
+    if (sort === 'price_asc') return a.price - b.price;
+    if (sort === 'price_desc') return b.price - a.price;
+    if (sort === 'value') return (cardsById.get(b.cardId)?.value ?? 0) - (cardsById.get(a.cardId)?.value ?? 0);
+    if (sort === 'ending') return (a.endsAt ? new Date(a.endsAt).getTime() : Infinity) - (b.endsAt ? new Date(b.endsAt).getTime() : Infinity);
+    return b.id - a.id;
+  });
+  const total = listings.length;
+  const pages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(page, pages);
+  const items = listings.slice((safePage - 1) * limit, safePage * limit).map((listing) => listingView(state, listing, cardsById));
+  return { listings: items, total, page: safePage, limit, pages };
+}
+
+function marketMine(state: SoloState, data: StaticData) {
+  const cardsById = new Map(data.cards.map((card) => [card.id, card]));
+  const own = state.listings.filter((listing) => listing.seller === 'you');
+  const listings = own.filter((listing) => listing.status === 'active').map((listing) => listingView(state, listing, cardsById));
+  const sold = own.filter((listing) => listing.status === 'sold').slice(0, 10).map((listing) => listingView(state, listing, cardsById));
+  const myBids = allListings(state)
+    .filter((listing) => listing.kind === 'auction' && listing.status === 'active' && listing.highestBidder === 'you')
+    .map((listing) => {
+      const card = cardsById.get(listing.cardId);
+      return {
+        amount: listing.highestBid ?? 0,
+        status: 'active',
+        created_at: listing.bids[listing.bids.length - 1]?.createdAt ?? listing.createdAt,
+        listing_id: listing.id,
+        kind: listing.kind,
+        ends_at: listing.endsAt,
+        card_name: card?.name ?? 'Carte',
+        rarity: card?.rarity ?? 'common',
+        variant: card?.variant ?? 'standard',
+        value: card?.value ?? 0,
+        work_slug: card?.workSlug ?? '',
+        work_name: card?.workName ?? '',
+        card_id: card?.id ?? 0,
+        character_name: card?.characterName ?? null,
+        seller: listing.seller,
+      };
+    });
+  return { listings, sold, offers: [], bids: [], myBids, offersSent: [] };
+}

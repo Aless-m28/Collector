@@ -82,7 +82,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const refresh = useCallback(async () => {
     if (STATIC_DEMO) {
-      setUser(DEMO_USER);
+      try {
+        const data = await api.get<{ user: MeUser | null }>('/me');
+        setUser(data.user);
+      } catch {
+        setUser(DEMO_USER);
+      }
       setLoading(false);
       return;
     }
