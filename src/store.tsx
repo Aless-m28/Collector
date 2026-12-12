@@ -38,12 +38,28 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+function readSoundPreference(): boolean {
+  try {
+    return localStorage.getItem('collector_sound') !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+function storeSoundPreference(enabled: boolean): void {
+  try {
+    localStorage.setItem('collector_sound', enabled ? 'on' : 'off');
+  } catch {
+    /* storage can be blocked in private mode */
+  }
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<MeUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem('collector_sound') !== 'off');
+  const [soundEnabled, setSoundEnabled] = useState(readSoundPreference);
   const [searchOpen, setSearchOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const toastId = useRef(0);
@@ -94,7 +110,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     sound.enabled = soundEnabled;
-    localStorage.setItem('collector_sound', soundEnabled ? 'on' : 'off');
+    storeSoundPreference(soundEnabled);
   }, [soundEnabled]);
 
   const logout = useCallback(async () => {
