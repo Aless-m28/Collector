@@ -10,21 +10,35 @@ interface ImageManifest {
 
 let cached: ImageManifest | null = null;
 
+function readCompressed(file: string): ImageManifest | null {
+  try {
+    const compressed = fs.readFileSync(file, 'utf8').trim();
+    const parsed = JSON.parse(gunzipSync(Buffer.from(compressed, 'base64')).toString('utf8')) as ImageManifest;
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function merge(base: ImageManifest, extra: ImageManifest): ImageManifest {
+  return {
+    works: { ...(base.works ?? {}), ...(extra.works ?? {}) },
+    characters: { ...(base.characters ?? {}), ...(extra.characters ?? {}) },
+  };
+}
+
 function readManifest(): ImageManifest {
   if (cached) return cached;
   const file = path.resolve(process.cwd(), 'server/image-manifest.json');
+  let parsed: ImageManifest | null = null;
   try {
-    const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as ImageManifest;
-    cached = parsed && typeof parsed === 'object' ? parsed : {};
+    parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as ImageManifest;
+    if (!parsed || typeof parsed !== 'object') parsed = null;
   } catch {
-    try {
-      const compressed = fs.readFileSync(`${file}.gz.b64`, 'utf8').trim();
-      const parsed = JSON.parse(gunzipSync(Buffer.from(compressed, 'base64')).toString('utf8')) as ImageManifest;
-      cached = parsed && typeof parsed === 'object' ? parsed : {};
-    } catch {
-      cached = {};
-    }
+    parsed = readCompressed(`${file}.gz.b64`);
   }
+  const extra = readCompressed(path.resolve(process.cwd(), 'server/image-manifest-extra.json.gz.b64'));
+  cached = parsed && extra ? merge(parsed, extra) : parsed ?? {};
   return cached;
 }
 
