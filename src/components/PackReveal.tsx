@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import type { PackOpening } from '@shared/types';
 import { RARITIES, RARITY } from '@shared/config';
@@ -155,7 +156,7 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
   }
 
   if (phase === 'summary') {
-    return (
+    return createPortal(
       <div className="reveal-layer" style={{ ['--r' as any]: RARITY[RARITIES[best]].color }}>
         <div className="reveal-top">
           <div>
@@ -165,13 +166,13 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
           <button className="icon-btn" onClick={onClose} aria-label="Fermer"><Icon name="close" size={16} /></button>
         </div>
         <div className="reveal-stage" style={{ flex: 'unset', paddingBottom: 12 }}>
-          <div style={{ width: 'min(980px, 94vw)' }}>
+          <div style={{ width: 'min(980px, 100%)' }}>
             <div className="grid-3" style={{ gap: 12, marginBottom: 20 }}>
               <div className="stat"><div className="k">Cartes obtenues</div><div className="v">{total}</div></div>
               <div className="stat"><div className="k">Valeur indicative</div><div className="v gold">{formatNumber(totalValue)}</div></div>
               <div className="stat"><div className="k">Nouvelles cartes</div><div className="v">{newCount} <span className="small muted">/ {total}</span></div></div>
             </div>
-            <div className="grid-cards dense" style={{ gridTemplateColumns: `repeat(${Math.min(total, 6)}, minmax(0, 1fr))`, gap: 10 }}>
+            <div className="grid-cards dense" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 10 }}>
               {summaryCards.map((item) => (
                 <CardTile key={item.userCardId} card={item.card} serial={item.serial} footer={item.isNew ? <span className="tcg-own" style={{ color: 'var(--gold-soft)' }}>NOUVELLE</span> : undefined} onSelect={() => navigate(`/card/${item.card.id}`)} />
               ))}
@@ -186,11 +187,12 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
             <p className="center dim tiny" style={{ marginTop: 14 }}>Les cartes sont déjà enregistrées sur ton compte.</p>
           </div>
         </div>
-      </div>
+      </div>,
+      document.body,
     );
   }
 
-  return (
+  return createPortal(
     <div className={`reveal-layer ${shake ? 'shake' : ''}`} style={{ ['--r' as any]: meta.color }}>
       <div className="reveal-rays show" style={{ ['--r' as any]: meta.color }} />
       <div className="reveal-aura show" />
@@ -305,6 +307,7 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
         Espace ou bouton pour révéler · Échap pour fermer
       </p>
       <canvas ref={canvasRef} className="particle-canvas" />
-    </div>
+    </div>,
+    document.body,
   );
 }
