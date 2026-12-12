@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { PackOpening } from '@shared/types';
 import { RARITIES, RARITY } from '@shared/config';
 import { CardTile } from './CardTile';
-import { Icon } from './ui';
+import { Crest, Icon } from './ui';
 import { useApp } from '../store';
 import { formatNumber } from '@shared/config';
 import { cardArtSvg } from '../lib/art';
@@ -12,21 +12,38 @@ import { shouldUseStaticVisuals } from '../lib/webgl';
 
 type Phase = 'card' | 'summary';
 
+function rankOf(item: PackOpening['cards'][number]): number {
+  return RARITIES.indexOf(item.card.rarity);
+}
+
 export function PackReveal({ opening, onClose, onAgain, busy }: {
   opening: PackOpening;
   onClose: () => void;
   onAgain: () => void;
   busy: boolean;
 }) {
-  const { play, toast } = useApp();
+  const { play } = useApp();
   const navigate = useNavigate();
   const [index, setIndex] = useState(0);
+  const [revealed, setRevealed] = useState(false);
   const [phase, setPhase] = useState<Phase>('card');
   const [leaving, setLeaving] = useState(false);
   const [shake, setShake] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const total = opening.cards.length;
-  const current = opening.cards[index];
+
+  // The pack reveal goes from the most common card to the rarest.
+  const cards = useMemo(
+    () => [...opening.cards].sort((a, b) => rankOf(a) - rankOf(b)),
+    [opening],
+  );
+  // The summary shows the rarest cards first.
+  const summaryCards = useMemo(
+    () => [...opening.cards].sort((a, b) => rankOf(b) - rankOf(a)),
+    [opening],
+  );
+
+  const total = cards.length;
+  const current = cards[index];
   const rank = current ? RARITIES.indexOf(current.card.rarity) : 0;
   const meta = current ? RARITY[current.card.rarity] : RARITY.common;
   const best = useMemo(() => opening.cards.reduce((max, item) => Math.max(max, RARITIES.indexOf(item.card.rarity)), 0), [opening]);
@@ -34,6 +51,7 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
   const newCount = opening.cards.filter((item) => item.isNew).length;
 
   useEffect(() => {
+    if (phase !== 'card' || !revealed) return;
     if (rank >= 7) play('divine');
     else if (rank >= 5) play('legendary');
     else if (rank >= 3) play('rare');
@@ -43,10 +61,10 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
       const timer = setTimeout(() => setShake(false), 520);
       return () => clearTimeout(timer);
     }
-  }, [index, phase, rank, play]);
+  }, [index, phase, rank, revealed, play]);
 
   useEffect(() => {
-    if (phase !== 'card' || rank < 3 || shouldUseStaticVisuals()) return;
+    if (phase !== 'card' || !revealed || rank < 3 || shouldUseStaticVisuals()) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -100,7 +118,7 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [index, phase, rank, meta.color]);
+  }, [index, phase, rank, meta.color, revealed]);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -119,6 +137,10 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
   });
 
   function advance() {
+    if (!revealed) {
+      setRevealed(true);
+      return;
+    }
     if (index >= total - 1) {
       setPhase('summary');
       play('success');
@@ -127,6 +149,7 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
     setLeaving(true);
     setTimeout(() => {
       setIndex((value) => value + 1);
+      setRevealed(false);
       setLeaving(false);
     }, 220);
   }
@@ -149,7 +172,7 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
               <div className="stat"><div className="k">Nouvelles cartes</div><div className="v">{newCount} <span className="small muted">/ {total}</span></div></div>
             </div>
             <div className="grid-cards dense" style={{ gridTemplateColumns: `repeat(${Math.min(total, 6)}, minmax(0, 1fr))`, gap: 10 }}>
-              {opening.cards.map((item, cardIndex) => (
+              {summaryCards.map((item) => (
                 <CardTile key={item.userCardId} card={item.card} serial={item.serial} footer={item.isNew ? <span className="tcg-own" style={{ color: 'var(--gold-soft)' }}>NOUVELLE</span> : undefined} onSelect={() => navigate(`/card/${item.card.id}`)} />
               ))}
             </div>
@@ -176,15 +199,15 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
           <div className="eyebrow">{opening.booster.name}</div>
           <div className="row" style={{ gap: 8, marginTop: 6 }}>
             <div className="reveal-dots">
-              {opening.cards.map((item, dotIndex) => (
-                <i key={item.userCardId} className={dotIndex < index ? 'done' : dotIndex === index ? 'now' : ''} />
+              {cards.map((item, dotIndex) => (
+                <i key={item.userCardId} className={dotIndex < index || (dotIndex === index && revealed) ? 'done' : dotIndex === index ? 'now' : ''} />
               ))}
             </div>
             <span className="tiny dim mono">{index + 1} / {total}</span>
           </div>
         </div>
         <div className="row">
-          <button className="btn btn-sm btn-ghost" onClick={() => setPhase('summary')}>Tout révéler</button>
+          <button className="btn btn-sm btn-ghost" onClick={() => setPhase('summary')}>Voir le butin</button>
           <button className="icon-btn" onClick={onClose} aria-label="Fermer"><Icon name="close" size={16} /></button>
         </div>
       </div>
@@ -192,39 +215,76 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
       <div className="reveal-stage">
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>
           {current && (
-            <div key={`${index}-${leaving}`} className={`reveal-card ${leaving ? 'leaving' : ''}`} style={{ ['--r' as any]: meta.color }}>
-              <CardTile card={current.card} serial={current.serial} onSelect={(_card, event) => event.preventDefault()} />
-            </div>
+            revealed ? (
+              <div key={`face-${index}`} className={`reveal-card ${leaving ? 'leaving' : ''}`} style={{ ['--r' as any]: meta.color }}>
+                <CardTile card={current.card} serial={current.serial} onSelect={(_card, event) => event.preventDefault()} />
+              </div>
+            ) : (
+              <div key={`back-${index}`} className={`reveal-card ${leaving ? 'leaving' : ''}`} style={{ ['--r' as any]: '#d4af37' }}>
+                <div
+                  className="card-back"
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Révéler la carte ${index + 1} sur ${total}`}
+                  onClick={advance}
+                  onKeyDown={(event) => { if (event.key === 'Enter') advance(); }}
+                >
+                  <Crest size={48} />
+                  <div className="card-back-title">COLLECTOR</div>
+                  <div className="card-back-sub">Sceau scellé</div>
+                  <div className="card-back-hint">Clique pour révéler</div>
+                </div>
+              </div>
+            )
           )}
           <div className="reveal-caption" style={{ ['--r' as any]: meta.color }}>
-            {rank >= 7 && <div className="eyebrow center" style={{ color: meta.color }}>Révélation divine</div>}
-            {rank === 6 && <div className="eyebrow center" style={{ color: meta.color }}>Artefact ancien</div>}
-            {rank === 5 && <div className="eyebrow center" style={{ color: meta.color }}>Mythe vivant</div>}
-            <div className="rname">{current?.card.name}</div>
-            <div className="rrarity" style={{ ['--r' as any]: meta.color }}>
-              {meta.label} · {current?.card.workName}
-              {current?.serial ? ` · #${String(current.serial).padStart(3, '0')}/${current.card.serialMax}` : ''}
-            </div>
-            <div className="row" style={{ justifyContent: 'center', gap: 8, marginTop: 8 }}>
-              {current?.isNew ? <span className="tag" style={{ color: 'var(--green)', borderColor: 'rgba(95,211,155,.4)' }}>Nouvelle carte</span> : <span className="tag">Doublon</span>}
-              <span className="tag" style={{ color: 'var(--gold-soft)' }}>◈ {formatNumber(current?.card.value ?? 0)}</span>
-            </div>
+            {!revealed ? (
+              <>
+                <div className="eyebrow center">Carte {index + 1} sur {total}</div>
+                <div className="rname">Carte cachée</div>
+                <div className="rrarity">Révèle-la pour découvrir sa rareté.</div>
+              </>
+            ) : (
+              <>
+                {rank >= 7 && <div className="eyebrow center" style={{ color: meta.color }}>Révélation divine</div>}
+                {rank === 6 && <div className="eyebrow center" style={{ color: meta.color }}>Artefact ancien</div>}
+                {rank === 5 && <div className="eyebrow center" style={{ color: meta.color }}>Mythe vivant</div>}
+                <div className="rname">{current?.card.name}</div>
+                <div className="rrarity" style={{ ['--r' as any]: meta.color }}>
+                  {meta.label} · {current?.card.workName}
+                  {current?.serial ? ` · #${String(current.serial).padStart(3, '0')}/${current.card.serialMax}` : ''}
+                </div>
+                <div className="row" style={{ justifyContent: 'center', gap: 8, marginTop: 8 }}>
+                  {current?.isNew ? <span className="tag" style={{ color: 'var(--green)', borderColor: 'rgba(95,211,155,.4)' }}>Nouvelle carte</span> : <span className="tag">Doublon</span>}
+                  <span className="tag" style={{ color: 'var(--gold-soft)' }}>◈ {formatNumber(current?.card.value ?? 0)}</span>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>
 
       <div className="reveal-summary">
-        {opening.cards.map((item, cardIndex) => {
+        {cards.map((item, cardIndex) => {
+          const visible = cardIndex < index || (cardIndex === index && revealed);
           const rarity = RARITY[item.card.rarity];
           return (
             <button
               key={item.userCardId}
-              className={`reveal-mini ${cardIndex === index ? 'active' : ''} ${cardIndex < index ? 'done' : ''}`}
-              style={{ ['--r' as any]: rarity.color, opacity: cardIndex <= index ? 1 : 0.35 }}
-              onClick={() => { if (cardIndex > index) setIndex(cardIndex); }}
-              aria-label={item.card.name}
+              className={`reveal-mini ${cardIndex === index ? 'active' : ''} ${visible ? 'done' : ''}`}
+              style={{ ['--r' as any]: visible ? rarity.color : 'rgba(212,175,55,.45)', opacity: visible ? 1 : 0.8 }}
+              onClick={() => {
+                if (cardIndex > index) return;
+                if (cardIndex === index && !revealed) { advance(); return; }
+                setIndex(cardIndex);
+                setRevealed(true);
+              }}
+              aria-label={visible ? item.card.name : `Carte ${cardIndex + 1} cachée`}
+              aria-disabled={cardIndex > index}
             >
-              <ArtImage url={item.card.imageUrl} fallback={cardArtSvg(item.card, true)} alt={item.card.name} style={{ objectPosition: 'center top' }} />
+              {visible
+                ? <ArtImage url={item.card.imageUrl} fallback={cardArtSvg(item.card, true)} alt={item.card.name} style={{ objectPosition: 'center top' }} />
+                : <span className="reveal-mini-back">◈</span>}
             </button>
           );
         })}
@@ -232,10 +292,10 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
 
       <div className="row" style={{ justifyContent: 'center', padding: '0 20px 26px', position: 'relative', zIndex: 6 }}>
         <button className="btn btn-gold btn-lg" onClick={advance} style={{ minWidth: 220 }}>
-          {index >= total - 1 ? 'Voir le butin' : 'Carte suivante'}
+          {!revealed ? 'Révéler la carte' : index >= total - 1 ? 'Voir le butin' : 'Carte suivante'}
           <Icon name="arrowRight" size={16} />
         </button>
-        {best >= 6 && (
+        {best >= 6 && revealed && (
           <button className="btn btn-ghost btn-lg" onClick={onAgain} disabled={busy}>
             <Icon name="refresh" size={15} /> Encore
           </button>

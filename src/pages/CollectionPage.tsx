@@ -22,7 +22,7 @@ export default function CollectionPage() {
   const [kind, setKind] = useState('');
   const [work, setWork] = useState('');
   const [q, setQ] = useState('');
-  const [sort, setSort] = useState('recent');
+  const [sort, setSort] = useState('rarity');
   const [page, setPage] = useState(1);
   const [claiming, setClaiming] = useState<number | null>(null);
   const debounced = useDebounced(q, 280);
@@ -118,10 +118,10 @@ export default function CollectionPage() {
               <option value="">Tous les univers</option>
               {(works?.works ?? []).map((entry) => <option key={entry.id} value={entry.slug}>{entry.name}</option>)}
             </select>
-            <select className="select" style={{ width: 160 }} value={sort} onChange={(event) => setSort(event.target.value)}>
+            <select className="select" style={{ width: 180 }} value={sort} onChange={(event) => setSort(event.target.value)}>
+              <option value="rarity">Rareté (rares d’abord)</option>
               <option value="recent">Ajout récent</option>
               <option value="value">Valeur</option>
-              <option value="rarity">Rareté</option>
               <option value="name">Nom</option>
             </select>
             <span className="filter-count">{data?.total ?? 0} cartes</span>

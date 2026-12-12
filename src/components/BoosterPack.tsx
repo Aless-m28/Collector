@@ -2,16 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { shouldUseStaticVisuals } from '../lib/webgl';
 
+const ART_BASE = `${import.meta.env.BASE_URL}art/`;
+
 const ART_MAP: Record<string, string> = {
-  anime: '/art/booster-anime.jpg',
-  manga: '/art/booster-manga.jpg',
-  gaming: '/art/booster-gaming.jpg',
-  character: '/art/booster-multiverse.jpg',
-  multiverse: '/art/booster-multiverse.jpg',
-  void: '/art/booster-multiverse.jpg',
-  eclipse: '/art/booster-multiverse.jpg',
-  neon: '/art/booster-gaming.jpg',
-  blades: '/art/booster-anime.jpg',
+  anime: `${ART_BASE}booster-anime.jpg`,
+  manga: `${ART_BASE}booster-manga.jpg`,
+  gaming: `${ART_BASE}booster-gaming.jpg`,
+  character: `${ART_BASE}booster-multiverse.jpg`,
+  multiverse: `${ART_BASE}booster-multiverse.jpg`,
+  void: `${ART_BASE}booster-multiverse.jpg`,
+  eclipse: `${ART_BASE}booster-multiverse.jpg`,
+  neon: `${ART_BASE}booster-gaming.jpg`,
+  blades: `${ART_BASE}booster-anime.jpg`,
 };
 
 export function boosterImage(art: string): string {
