@@ -12,6 +12,8 @@
     "dev:client": "vite --host 0.0.0.0 --port 3000",
     "dev:server": "tsx watch server/index.ts",
     "build": "vite build",
+    "build:static": "tsx scripts/build-static-data.ts && VITE_STATIC_DEMO=1 vite build",
+    "preview:static": "vite preview --host 0.0.0.0 --port 4173",
     "start": "node scripts/start.mjs",
     "seed": "tsx server/seed.ts",
     "reset": "rm -f data/collector.db && tsx server/seed.ts",

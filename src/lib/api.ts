@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { STATIC_DEMO, staticRequest } from './staticData';
 
 export class ApiError extends Error {
   status: number;
@@ -16,6 +17,8 @@ function isAbortError(error: unknown): boolean {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  if (STATIC_DEMO) return staticRequest<T>(path, init);
+
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
@@ -59,55 +62,33 @@ interface QueryResult<T> {
   setData: (value: T | null) => void;
 }
 
-/** Minimal data hook: fetch once per path/deps change, with abort and manual reload. */
+/** Minimal data hook: fetch once per path/deps change, with manual reload. */
 export function useApi<T = any>(path: string | null, deps: unknown[] = []): QueryResult<T> {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(Boolean(path));
   const [error, setError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
-  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!path) {
       setLoading(false);
       return;
     }
-    const controller = new AbortController();
-    let timedOut = false;
-    const timer = window.setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, REQUEST_TIMEOUT_MS);
-    abortRef.current?.abort();
-    abortRef.current = controller;
+    let active = true;
     setLoading(true);
     setError(null);
-    fetch(`/api${path}`, { credentials: 'same-origin', signal: controller.signal })
-      .then(async (response) => {
-        const text = await response.text();
-        let body: any = null;
-        try {
-          body = text ? JSON.parse(text) : null;
-        } catch {
-          body = null;
-        }
-        if (!response.ok) throw new ApiError(body?.error ?? `Erreur ${response.status}`, response.status);
-        return body;
-      })
+    request<T>(path)
       .then((body) => {
-        if (!controller.signal.aborted) setData(body);
+        if (active) setData(body);
       })
       .catch((err) => {
-        if (isAbortError(err) && !timedOut) return;
-        setError(timedOut ? TIMEOUT_MESSAGE : err instanceof Error ? err.message : 'Erreur inconnue');
+        if (active) setError(err instanceof Error ? err.message : 'Erreur inconnue');
       })
       .finally(() => {
-        window.clearTimeout(timer);
-        if (!controller.signal.aborted || timedOut) setLoading(false);
+        if (active) setLoading(false);
       });
     return () => {
-      window.clearTimeout(timer);
-      controller.abort();
+      active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, nonce, ...deps]);

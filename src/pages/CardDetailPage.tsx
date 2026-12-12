@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import type { Card } from '@shared/types';
 import { RARITY, VARIANT, formatDate, timeLeft } from '@shared/config';
 import { api, useApi, useDocumentTitle } from '../lib/api';
+import { STATIC_DEMO } from '../lib/staticData';
 import { useApp } from '../store';
 import { Card3D } from '../components/Card3D';
 import { SellModal } from '../components/SellModal';
@@ -43,7 +44,7 @@ export default function CardDetailPage() {
   if (!data) return <Empty title="Carte introuvable" text="Cette carte n’existe pas dans le catalogue." action={<Link to="/catalog" className="btn btn-ghost">Explorer</Link>} />;
 
   const { card } = data;
-  const staticVisuals = shouldUseStaticVisuals(Boolean(user?.settings?.reducedMotion));
+  const staticVisuals = STATIC_DEMO || shouldUseStaticVisuals(Boolean(user?.settings?.reducedMotion));
   const rarity = RARITY[card.rarity];
   const isWatched = watched ?? data.watched;
   const freeCopies = data.copies.filter((copy) => !copy.listing);
@@ -111,7 +112,7 @@ export default function CardDetailPage() {
     <div>
       <div className="row-between wrap" style={{ marginBottom: 16 }}>
         <div className="row" style={{ gap: 8 }}>
-          <Link to="/collection" className="btn btn-sm btn-ghost"><Icon name="arrowLeft" size={14} /> Collection</Link>
+          <Link to={STATIC_DEMO ? '/catalog' : '/collection'} className="btn btn-sm btn-ghost"><Icon name="arrowLeft" size={14} /> {STATIC_DEMO ? 'Catalogue' : 'Collection'}</Link>
           <Link to={`/universe/${card.workSlug}`} className="btn btn-sm btn-ghost">{card.workName}</Link>
           {card.characterSlug && <Link to={`/character/${card.characterSlug}`} className="btn btn-sm btn-ghost">{card.characterName}</Link>}
         </div>
@@ -120,12 +121,16 @@ export default function CardDetailPage() {
 
       <div className="detail-grid">
         <div className="card-stage">
-          <Card3D card={card} staticArt={Boolean(user?.settings?.reducedMotion)} />
+          <Card3D card={card} staticArt={staticVisuals} />
           <div className="row-between" style={{ marginTop: 12 }}>
             <span className="stage-hint" style={{ position: 'static' }}>{staticVisuals ? (card.imageUrl ? 'Image externe · édition collector' : 'Illustration originale · édition collector') : 'Glisse pour tourner · vue 3D temps réel'}</span>
-            <button className={`btn btn-sm ${isWatched ? 'btn-gold' : 'btn-ghost'}`} onClick={toggleWatch}>
-              <Icon name="eye" size={14} /> {isWatched ? 'Suivie' : 'Suivre'}
-            </button>
+            {STATIC_DEMO ? (
+              <span className="tag"><Icon name="lock" size={13} /> Lecture seule</span>
+            ) : (
+              <button className={`btn btn-sm ${isWatched ? 'btn-gold' : 'btn-ghost'}`} onClick={toggleWatch}>
+                <Icon name="eye" size={14} /> {isWatched ? 'Suivie' : 'Suivre'}
+              </button>
+            )}
           </div>
           <div className="stat-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', marginTop: 16 }}>
             <div className="stat"><div className="k">Possesseurs</div><div className="v">{data.owners}</div></div>
@@ -142,7 +147,7 @@ export default function CardDetailPage() {
               <span className="tag" style={{ color: rarity.color, borderColor: `${rarity.color}55` }}>{rarity.label}</span>
               <span className="tag">{VARIANT[card.variant].label}</span>
               {card.serialMax && <span className="tag" style={{ color: 'var(--gold-soft)' }}>Série limitée {card.serialMax}</span>}
-              <span className="tag">{data.copies.length > 0 ? `Possédée ×${data.copies.length}` : 'Non possédée'}</span>
+              {STATIC_DEMO ? <span className="tag"><Icon name="lock" size={12} /> Démo statique</span> : <span className="tag">{data.copies.length > 0 ? `Possédée ×${data.copies.length}` : 'Non possédée'}</span>}
               {card.imageUrl && <span className="tag">Image · {imageCredit(card.imageUrl)}</span>}
             </div>
             <p className="muted" style={{ lineHeight: 1.7 }}>{card.description}</p>
@@ -155,10 +160,12 @@ export default function CardDetailPage() {
                 <div className="price-big">◈ {card.value.toLocaleString('fr-FR')}</div>
                 <p className="tiny dim">Estimation interne, mise à jour par la rareté, l’édition et la popularité. Les prix du marché sont libres.</p>
               </div>
-              <div className="row" style={{ gap: 8 }}>
-                <button className="btn btn-ghost btn-sm" onClick={toggleCardFavorite} disabled={data.copies.length === 0}><Icon name="heart" size={14} /> Favori</button>
-                {freeCopies.length > 0 && <button className="btn btn-gold btn-sm" onClick={() => setSellFor(freeCopies[0])}><Icon name="market" size={14} /> Vendre</button>}
-              </div>
+              {!STATIC_DEMO && (
+                <div className="row" style={{ gap: 8 }}>
+                  <button className="btn btn-ghost btn-sm" onClick={toggleCardFavorite} disabled={data.copies.length === 0}><Icon name="heart" size={14} /> Favori</button>
+                  {freeCopies.length > 0 && <button className="btn btn-gold btn-sm" onClick={() => setSellFor(freeCopies[0])}><Icon name="market" size={14} /> Vendre</button>}
+                </div>
+              )}
             </div>
             <hr className="divider" />
             <div className="kv"><span className="k">Univers</span><Link to={`/universe/${card.workSlug}`} className="v link">{card.workName}</Link></div>

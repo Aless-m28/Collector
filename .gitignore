@@ -4,6 +4,7 @@ data/*.db
 data/*.db-*
 data/image-cache/
 server/image-manifest.json
+public/static-data.json
 .env
 .env.*
 !.env.example

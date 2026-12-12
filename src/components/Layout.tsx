@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import type { Card, Character, Work } from '@shared/types';
 import { RARITY } from '@shared/config';
 import { useApp } from '../store';
+import { STATIC_DEMO } from '../lib/staticData';
 import { useApi, useDebounced } from '../lib/api';
 import { cardArtSvg, characterArtSvg, workArtSvg } from '../lib/art';
 import { ArtImage } from './ArtImage';
@@ -11,7 +12,7 @@ import { Avatar, Crest, Icon, KeyHint, Modal } from './ui';
 
 interface NavEntry { to: string; label: string; icon: string; end?: boolean }
 
-const NAV: { group: string; items: NavEntry[] }[] = [
+const FULL_NAV: { group: string; items: NavEntry[] }[] = [
   {
     group: "L'atelier",
     items: [
@@ -40,6 +41,27 @@ const NAV: { group: string; items: NavEntry[] }[] = [
   },
 ];
 
+const STATIC_NAV: { group: string; items: NavEntry[] }[] = [
+  {
+    group: "La Sphère",
+    items: [
+      { to: '/catalog', label: 'Tous les univers', icon: 'compass', end: true },
+      { to: '/catalog/anime', label: 'Anime', icon: 'book' },
+      { to: '/catalog/manga', label: 'Manga', icon: 'book' },
+      { to: '/catalog/games', label: 'Jeux vidéo', icon: 'grid' },
+    ],
+  },
+  {
+    group: 'Personnages',
+    items: [
+      { to: '/catalog/anime-characters', label: "Personnages d'anime", icon: 'users' },
+      { to: '/catalog/game-characters', label: 'Personnages de jeux', icon: 'users' },
+    ],
+  },
+];
+
+const NAV = STATIC_DEMO ? STATIC_NAV : FULL_NAV;
+
 const NOTIF_ICON: Record<string, string> = {
   level: 'star', achievement: 'trophy', collection: 'cards', sale: 'coin', purchase: 'market',
   auction: 'gavel', offer: 'swap', trade: 'swap', friend: 'users', mission: 'target',
@@ -51,6 +73,21 @@ export function Layout() {
   const [notifOpen, setNotifOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  const mobileItems = STATIC_DEMO
+    ? [
+        { to: '/catalog', icon: 'compass', label: 'Sphère', end: true },
+        { to: '/catalog/anime', icon: 'book', label: 'Anime' },
+        { to: '/catalog/manga', icon: 'book', label: 'Manga' },
+        { to: '/catalog/games', icon: 'grid', label: 'Jeux' },
+        { to: '/catalog/anime-characters', icon: 'users', label: 'Visages' },
+      ]
+    : [
+        { to: '/', icon: 'home', label: 'Accueil', end: true },
+        { to: '/catalog', icon: 'compass', label: 'Sphère' },
+        { to: '/market', icon: 'market', label: 'Marché' },
+        { to: '/collection', icon: 'cards', label: 'Collection' },
+        { to: '/profile', icon: 'user', label: 'Profil' },
+      ];
 
   useEffect(() => {
     setNotifOpen(false);
@@ -77,7 +114,7 @@ export function Layout() {
     <div className="app">
       <div className="shell">
         <aside className="sidebar">
-          <Link to="/" className="brand">
+          <Link to={STATIC_DEMO ? '/catalog' : '/'} className="brand">
             <Crest size={34} />
             <div>
               <div className="brand-name">COLLECTOR</div>
@@ -97,38 +134,60 @@ export function Layout() {
                 ))}
               </div>
             ))}
-            <div className="nav-group">Compte</div>
-            <NavLink to="/profile" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-              <Icon name="user" size={17} /><span>Profil</span>
-            </NavLink>
-            <NavLink to="/settings" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-              <Icon name="settings" size={17} /><span>Paramètres</span>
-            </NavLink>
-            {user?.isAdmin && (
-              <NavLink to="/admin" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                <Icon name="shield" size={17} /><span>Administration</span>
-              </NavLink>
+            {!STATIC_DEMO && (
+              <>
+                <div className="nav-group">Compte</div>
+                <NavLink to="/profile" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                  <Icon name="user" size={17} /><span>Profil</span>
+                </NavLink>
+                <NavLink to="/settings" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                  <Icon name="settings" size={17} /><span>Paramètres</span>
+                </NavLink>
+                {user?.isAdmin && (
+                  <NavLink to="/admin" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                    <Icon name="shield" size={17} /><span>Administration</span>
+                  </NavLink>
+                )}
+              </>
             )}
           </nav>
 
           <div className="sidebar-foot">
-            <Link to="/profile" className="mini-profile">
-              <Avatar user={user} />
-              <div className="grow">
-                <div className="name clamp-1">{user?.username}</div>
-                <div className="level">NIVEAU {user?.level} · {user?.title}</div>
-              </div>
-              <Icon name="chevronRight" size={14} style={{ color: 'var(--dim)' }} />
-            </Link>
-            <button className="nav-item" style={{ width: '100%', marginTop: 4 }} onClick={() => void logout().then(() => navigate('/'))}>
-              <Icon name="logout" size={16} /><span>Déconnexion</span>
-            </button>
+            {STATIC_DEMO ? (
+              <>
+                <div className="mini-profile">
+                  <Avatar user={user} />
+                  <div className="grow">
+                    <div className="name clamp-1">{user?.username}</div>
+                    <div className="level">DÉMO STATIQUE</div>
+                  </div>
+                  <Icon name="lock" size={14} style={{ color: 'var(--dim)' }} />
+                </div>
+                <div className="tiny dim" style={{ padding: '8px 10px', lineHeight: 1.5 }}>
+                  Catalogue complet, sans serveur. Lecture seule.
+                </div>
+              </>
+            ) : (
+              <>
+                <Link to="/profile" className="mini-profile">
+                  <Avatar user={user} />
+                  <div className="grow">
+                    <div className="name clamp-1">{user?.username}</div>
+                    <div className="level">NIVEAU {user?.level} · {user?.title}</div>
+                  </div>
+                  <Icon name="chevronRight" size={14} style={{ color: 'var(--dim)' }} />
+                </Link>
+                <button className="nav-item" style={{ width: '100%', marginTop: 4 }} onClick={() => void logout().then(() => navigate('/'))}>
+                  <Icon name="logout" size={16} /><span>Déconnexion</span>
+                </button>
+              </>
+            )}
           </div>
         </aside>
 
         <div className="main">
           <header className="topbar">
-            <Link to="/" className="hide-mobile" aria-label="Accueil" style={{ marginRight: 4 }}>
+            <Link to={STATIC_DEMO ? '/catalog' : '/'} className="hide-mobile" aria-label="Accueil" style={{ marginRight: 4 }}>
               <Crest size={26} />
             </Link>
             <button className="topbar-search hide-mobile" onClick={() => setSearchOpen(true)}>
@@ -141,17 +200,26 @@ export function Layout() {
             </button>
 
             <div className="topbar-actions">
-              <Link to="/shop" className="currency" title="Coins">
-                <span className="coin">◈</span>
-                <span>{(user?.coins ?? 0).toLocaleString('fr-FR')}</span>
-              </Link>
-              <Link to="/shop" className="currency" title="Gems">
-                <span className="gem">◇</span>
-                <span>{user?.gems ?? 0}</span>
-              </Link>
+              {STATIC_DEMO ? (
+                <span className="tag" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <Icon name="lock" size={12} /> Lecture seule
+                </span>
+              ) : (
+                <>
+                  <Link to="/shop" className="currency" title="Coins">
+                    <span className="coin">◈</span>
+                    <span>{(user?.coins ?? 0).toLocaleString('fr-FR')}</span>
+                  </Link>
+                  <Link to="/shop" className="currency" title="Gems">
+                    <span className="gem">◇</span>
+                    <span>{user?.gems ?? 0}</span>
+                  </Link>
+                </>
+              )}
               <button className="icon-btn hide-mobile" onClick={toggleSound} title={soundEnabled ? 'Couper le son' : 'Activer le son'}>
                 <Icon name={soundEnabled ? 'volume' : 'volumeOff'} size={15} />
               </button>
+              {!STATIC_DEMO && (
               <div style={{ position: 'relative' }}>
                 <button className="icon-btn" onClick={() => setNotifOpen((open) => !open)} aria-label="Notifications">
                   <Icon name="bell" size={16} />
@@ -181,24 +249,25 @@ export function Layout() {
                   </>
                 )}
               </div>
-              <Link to="/profile" aria-label="Profil"><Avatar user={user} size="sm" /></Link>
+              )}
+              {STATIC_DEMO ? <Avatar user={user} size="sm" /> : <Link to="/profile" aria-label="Profil"><Avatar user={user} size="sm" /></Link>}
             </div>
           </header>
 
           <main className="page">
+            {STATIC_DEMO && (
+              <div className="notice" style={{ marginBottom: 18 }}>
+                <Icon name="info" size={15} />
+                <span>Édition statique : catalogue, fiches et images disponibles sans serveur. Les comptes, boosters et le marché sont désactivés.</span>
+              </div>
+            )}
             <Outlet />
           </main>
         </div>
       </div>
 
       <nav className="mobile-nav">
-        {[
-          { to: '/', icon: 'home', label: 'Accueil', end: true },
-          { to: '/catalog', icon: 'compass', label: 'Sphère' },
-          { to: '/market', icon: 'market', label: 'Marché' },
-          { to: '/collection', icon: 'cards', label: 'Collection' },
-          { to: '/profile', icon: 'user', label: 'Profil' },
-        ].map((item) => (
+        {mobileItems.map((item) => (
           <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => (isActive ? 'active' : '')}>
             <Icon name={item.icon} size={19} />
             <span>{item.label}</span>
@@ -255,7 +324,10 @@ function SearchPalette() {
       </div>
       {query.trim().length < 2 && (
         <div className="row wrap" style={{ gap: 6 }}>
-          {[['Anime', '/catalog/anime'], ['Manga', '/catalog/manga'], ['Jeux vidéo', '/catalog/games'], ['Personnages', '/catalog/anime-characters'], ['Marketplace', '/market'], ['Collection', '/collection']].map(([label, path]) => (
+          {(STATIC_DEMO
+            ? [['Anime', '/catalog/anime'], ['Manga', '/catalog/manga'], ['Jeux vidéo', '/catalog/games'], ['Personnages', '/catalog/anime-characters'], ['Personnages de jeux', '/catalog/game-characters']]
+            : [['Anime', '/catalog/anime'], ['Manga', '/catalog/manga'], ['Jeux vidéo', '/catalog/games'], ['Personnages', '/catalog/anime-characters'], ['Marketplace', '/market'], ['Collection', '/collection']]
+          ).map(([label, path]) => (
             <button key={path} className="chip" onClick={() => go(path)}>{label}</button>
           ))}
         </div>

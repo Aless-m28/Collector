@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import type { Card, Character } from '@shared/types';
 import { RARITIES, RARITY, ROLE_LABEL, WORK_KIND_LABEL } from '@shared/config';
 import { useApi, useDocumentTitle } from '../lib/api';
+import { STATIC_DEMO } from '../lib/staticData';
 import { characterArtSvg } from '../lib/art';
 import { ArtImage } from '../components/ArtImage';
 import { CardTile } from '../components/CardTile';
@@ -57,12 +58,16 @@ export default function CharacterDetailPage() {
             <div className="row wrap" style={{ gap: 8, marginTop: 16 }}>
               <Link to={`/universe/${character.work.slug}`} className="tag">Univers · {character.work.name}</Link>
               <span className="tag">Popularité {character.popularity}/100</span>
-              <span className="tag">{(character.ownedCards)}/{character.cardCount} cartes possédées</span>
+              <span className="tag">{STATIC_DEMO ? `${character.cardCount} cartes au catalogue` : `${character.ownedCards}/${character.cardCount} cartes possédées`}</span>
             </div>
-            <div style={{ marginTop: 22, maxWidth: 460 }}>
-              <div className="row-between tiny dim" style={{ marginBottom: 6 }}><span>Ta progression sur ce personnage</span><span className="gold mono">{percent}%</span></div>
-              <Progress value={owned} max={Math.max(1, data.cards.length)} size="lg" />
-            </div>
+            {STATIC_DEMO ? (
+              <div className="tag" style={{ marginTop: 22 }}><Icon name="lock" size={13} /> Fiche en lecture seule</div>
+            ) : (
+              <div style={{ marginTop: 22, maxWidth: 460 }}>
+                <div className="row-between tiny dim" style={{ marginBottom: 6 }}><span>Ta progression sur ce personnage</span><span className="gold mono">{percent}%</span></div>
+                <Progress value={owned} max={Math.max(1, data.cards.length)} size="lg" />
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -82,7 +87,7 @@ export default function CharacterDetailPage() {
       </div>
 
       <div className="grid-cards">
-        {cards.map((card) => <CardTile key={card.id} card={card} count={card.owned} dim={!card.owned} />)}
+        {cards.map((card) => <CardTile key={card.id} card={card} count={STATIC_DEMO ? undefined : card.owned} dim={STATIC_DEMO ? false : !card.owned} />)}
       </div>
       {cards.length === 0 && <Empty title="Aucune carte" text="Ce personnage n’a pas encore de carte dans cette rareté." />}
     </div>

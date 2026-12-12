@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Notification, User } from '@shared/types';
 import { ApiError, api } from './lib/api';
+import { DEMO_USER, STATIC_DEMO } from './lib/staticData';
 import { sound } from './lib/audio';
 
 export interface MeUser extends User {
@@ -55,8 +56,8 @@ function storeSoundPreference(enabled: boolean): void {
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<MeUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<MeUser | null>(STATIC_DEMO ? DEMO_USER : null);
+  const [loading, setLoading] = useState(!STATIC_DEMO);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [soundEnabled, setSoundEnabled] = useState(readSoundPreference);
@@ -80,6 +81,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
+    if (STATIC_DEMO) {
+      setUser(DEMO_USER);
+      setLoading(false);
+      return;
+    }
     // A cold start can accept the static files before the API is ready.
     // Retry a failed server response a few times instead of showing the login page.
     for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -102,6 +108,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshNotifications = useCallback(async () => {
+    if (STATIC_DEMO) {
+      setNotifications([]);
+      return;
+    }
     try {
       const data = await api.get<Notification[]>('/notifications');
       setNotifications(data);
@@ -125,13 +135,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [soundEnabled]);
 
   const logout = useCallback(async () => {
+    if (STATIC_DEMO) {
+      setUser(DEMO_USER);
+      return;
+    }
     await api.post('/auth/logout');
     setUser(null);
     setNotifications([]);
   }, []);
 
   const markNotificationsRead = useCallback(async () => {
-    if (!unreadCount(notifications)) return;
+    if (STATIC_DEMO || !unreadCount(notifications)) return;
     await api.post('/notifications/read');
     setNotifications((current) => current.map((n) => ({ ...n, read: true })));
   }, [notifications]);

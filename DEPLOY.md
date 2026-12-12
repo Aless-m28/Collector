@@ -1,20 +1,42 @@
 # Déploiement
 
-## Pourquoi pas GitHub Pages ?
+## Version statique sur GitHub Pages
 
-GitHub Pages sert seulement des fichiers statiques. COLLECTOR a besoin du serveur Node et de la base SQLite pour les comptes, les boosters, le marché et les transactions. GitHub Pages ne peut pas lancer ce serveur.
+Le catalogue est disponible **sans serveur** à l'adresse :
 
-Le message « Le script du site n'a pas pu se charger » sur GitHub Pages est normal : Pages sert le fichier source, pas l'application compilée.
+<https://aless-m28.github.io/Collector/>
 
-## Railway
+Le workflow `.github/workflows/pages.yml` se lance à chaque push sur `main`. Il :
 
-Railway héberge le site complet avec un volume pour la base SQLite. Le plan gratuit ne demande pas de carte bancaire.
+1. installe les dépendances ;
+2. seed la base SQLite dans le runner (elle ne quitte pas l'environnement) ;
+3. exporte les univers, personnages et cartes dans `public/static-data.json` ;
+4. compile le client avec `VITE_STATIC_DEMO=1` et `VITE_BASE=/Collector/` ;
+5. publie `dist/client` sur GitHub Pages.
+
+Aucun serveur Node, aucune base et aucun proxy d'image ne tournent sur Pages. Les images sont chargées directement depuis AniList, Wikipédia et Fandom. Le routeur utilise l'ancre (`/#/catalog`) pour ne pas dépendre d'une règle de réécriture serveur.
+
+Cette édition est **en lecture seule** : catalogue, catégories, fiches univers, personnages et cartes. Les comptes, favoris, boosters, missions et marché demandent le serveur complet.
+
+Pour construire le même site en local :
+
+```bash
+npm run seed
+npm run build:static
+npm run preview:static
+```
+
+Puis ouvre <http://localhost:4173>.
+
+## Site complet sur Railway
+
+Railway héberge l'application complète avec les comptes, SQLite, les boosters et le marché. Le plan gratuit ne demande pas de carte bancaire.
 
 1. Ouvre <https://railway.com/new/github> et connecte ton compte GitHub.
 2. Choisis le dépôt `Aless-m28/Collector`.
 3. Dans le service, ouvre **Settings → Volumes → Add Volume**.
 4. Monte le volume sur `/data`.
-5. Ajoute la variable :
+5. Ajoute les variables :
    - `COLLECTOR_DB=/data/collector.db`
    - `NODE_ENV=production`
 6. Ouvre **Settings → Networking → Generate Domain**.
@@ -32,9 +54,11 @@ Le volume gratuit de Railway fait 0,5 Go. La base actuelle utilise beaucoup moin
 
 Les portraits et couvertures viennent d'AniList, de Wikipédia et de Fandom. Ils restent la propriété de leurs auteurs. Le site les affiche pour identifier les personnages. Pour un usage commercial, il faut une licence. Le fichier `server/image-manifest.json.gz.b64` contient les URL (JSON compressé) ; `scripts/fetch-art.ts` le régénère.
 
+En statique, le navigateur contacte directement les sites sources. Si une image est bloquée ou absente, la carte garde l'illustration SVG originale.
+
 ## Comptes
 
-Le compte de démonstration est créé au premier démarrage :
+Le compte de démonstration est créé au premier démarrage du serveur complet :
 
 - `aether@collector.gg`
 - mot de passe : `Collector#2026`
@@ -43,4 +67,4 @@ Définis `ADMIN_EMAIL` et `ADMIN_PASSWORD` **avant le premier démarrage** pour 
 
 ## Mise à jour
 
-Un nouveau commit sur `main` redéploie le service. La base reste sur le volume `/data`.
+Un nouveau commit sur `main` redéploie le site statique et, si le service Railway est connecté, le site complet. La base Railway reste sur le volume `/data`.

@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import type { Card, Character, Work } from '@shared/types';
 import { RARITIES, RARITY, WORK_KIND_LABEL } from '@shared/config';
 import { api, useApi, useDocumentTitle } from '../lib/api';
+import { STATIC_DEMO } from '../lib/staticData';
 import { useApp } from '../store';
 import { workArtSvg } from '../lib/art';
 import { ArtImage } from '../components/ArtImage';
@@ -32,7 +33,7 @@ export default function WorkDetailPage() {
   useDocumentTitle(work?.name ?? 'Univers');
 
   useEffect(() => {
-    if (!slug || !data || viewed.current === slug) return;
+    if (!slug || !data || viewed.current === slug || STATIC_DEMO) return;
     viewed.current = slug;
     void api.post(`/works/${slug}/view`).catch(() => undefined);
   }, [slug, data]);
@@ -98,24 +99,32 @@ export default function WorkDetailPage() {
                 <p className="muted" style={{ maxWidth: 620, marginTop: 8 }}>{work.description}</p>
               </div>
               <div className="row" style={{ gap: 8 }}>
-                <button className={`btn btn-ghost ${isFavorite ? 'btn-gold' : ''}`} onClick={toggleFavorite} title="Univers favori">
-                  <Icon name="star" size={15} /> {isFavorite ? 'Favori' : 'Suivre'}
-                </button>
-                <Link to={`/open/anime-sceau`} className="btn btn-gold"><Icon name="pack" size={15} /> Boosters</Link>
+                {STATIC_DEMO ? (
+                  <span className="tag"><Icon name="lock" size={13} /> Lecture seule</span>
+                ) : (
+                  <>
+                    <button className={`btn btn-ghost ${isFavorite ? 'btn-gold' : ''}`} onClick={toggleFavorite} title="Univers favori">
+                      <Icon name="star" size={15} /> {isFavorite ? 'Favori' : 'Suivre'}
+                    </button>
+                    <Link to={`/open/anime-sceau`} className="btn btn-gold"><Icon name="pack" size={15} /> Boosters</Link>
+                  </>
+                )}
               </div>
             </div>
           </div>
         </div>
         <div className="row-between wrap" style={{ padding: '16px 26px', borderTop: '1px solid var(--line)', gap: 18 }}>
           <div className="row" style={{ gap: 26, flexWrap: 'wrap' }}>
-            <div><div className="tiny dim">CARTES</div><div className="mono small">{data.completion.owned}/{data.completion.total}</div></div>
+            <div><div className="tiny dim">CARTES</div><div className="mono small">{STATIC_DEMO ? data.completion.total : `${data.completion.owned}/${data.completion.total}`}</div></div>
             <div><div className="tiny dim">PERSONNAGES</div><div className="mono small">{data.characters.length}</div></div>
-            <div><div className="tiny dim">PROGRESSION</div><div className="mono small gold">{data.completion.percent}%</div></div>
+            <div><div className="tiny dim">{STATIC_DEMO ? 'FORMAT' : 'PROGRESSION'}</div><div className="mono small gold">{STATIC_DEMO ? 'Statique' : `${data.completion.percent}%`}</div></div>
           </div>
-          <div className="row" style={{ gap: 12, flex: 1, maxWidth: 420 }}>
-            <Progress value={data.completion.owned} max={data.completion.total} />
-            <span className="mono tiny gold">{data.completion.percent}%</span>
-          </div>
+          {!STATIC_DEMO && (
+            <div className="row" style={{ gap: 12, flex: 1, maxWidth: 420 }}>
+              <Progress value={data.completion.owned} max={data.completion.total} />
+              <span className="mono tiny gold">{data.completion.percent}%</span>
+            </div>
+          )}
         </div>
       </section>
 
@@ -164,17 +173,19 @@ export default function WorkDetailPage() {
                     </button>
                   );
                 })}
-                <label className="switch" style={{ marginLeft: 'auto' }}>
-                  <input type="checkbox" checked={missingOnly} onChange={(event) => setMissingOnly(event.target.checked)} />
-                  <span className="track" />
-                  <span className="tiny muted">Manquantes</span>
-                </label>
+                {!STATIC_DEMO && (
+                  <label className="switch" style={{ marginLeft: 'auto' }}>
+                    <input type="checkbox" checked={missingOnly} onChange={(event) => setMissingOnly(event.target.checked)} />
+                    <span className="track" />
+                    <span className="tiny muted">Manquantes</span>
+                  </label>
+                )}
               </div>
               {cards.length === 0 ? (
                 <Empty title="Aucune carte" text="Aucune carte ne correspond à ce filtre." />
               ) : (
                 <div className="grid-cards dense">
-                  {cards.map((card) => <CardTile key={card.id} card={card} count={card.owned} dim={!card.owned} />)}
+                  {cards.map((card) => <CardTile key={card.id} card={card} count={STATIC_DEMO ? undefined : card.owned} dim={STATIC_DEMO ? false : !card.owned} />)}
                 </div>
               )}
             </div>
@@ -198,15 +209,26 @@ export default function WorkDetailPage() {
         </div>
 
         <aside className="stack" style={{ gap: 14 }}>
-          <div className="panel panel-pad">
-            <div className="eyebrow" style={{ marginBottom: 10 }}>Ta progression</div>
-            <div className="price-big">{data.completion.percent}%</div>
-            <Progress value={data.completion.owned} max={data.completion.total} size="lg" />
-            <div className="row-between tiny dim" style={{ marginTop: 6 }}><span>{data.completion.owned} obtenues</span><span>{data.completion.total - data.completion.owned} restantes</span></div>
-            <hr className="divider" />
-            <div className="kv"><span className="k">Récompense</span><span className="v gold">◇ {data.completion.rewardGems}</span></div>
-            <div className="kv"><span className="k">Statut</span><span className="v">{data.completion.claimed ? 'Réclamée' : data.completion.percent >= 100 ? 'À réclamer' : 'En cours'}</span></div>
-          </div>
+          {STATIC_DEMO ? (
+            <div className="panel panel-pad">
+              <div className="eyebrow" style={{ marginBottom: 10 }}>Catalogue statique</div>
+              <p className="muted small" style={{ lineHeight: 1.6 }}>Toutes les fiches et les images sont disponibles sans serveur. Les comptes et la progression personnelle demandent la version complète.</p>
+              <hr className="divider" />
+              <div className="kv"><span className="k">Cartes de base</span><span className="v">{data.completion.total}</span></div>
+              <div className="kv"><span className="k">Personnages</span><span className="v">{data.characters.length}</span></div>
+              <div className="kv"><span className="k">Format</span><span className="v gold">Lecture seule</span></div>
+            </div>
+          ) : (
+            <div className="panel panel-pad">
+              <div className="eyebrow" style={{ marginBottom: 10 }}>Ta progression</div>
+              <div className="price-big">{data.completion.percent}%</div>
+              <Progress value={data.completion.owned} max={data.completion.total} size="lg" />
+              <div className="row-between tiny dim" style={{ marginTop: 6 }}><span>{data.completion.owned} obtenues</span><span>{data.completion.total - data.completion.owned} restantes</span></div>
+              <hr className="divider" />
+              <div className="kv"><span className="k">Récompense</span><span className="v gold">◇ {data.completion.rewardGems}</span></div>
+              <div className="kv"><span className="k">Statut</span><span className="v">{data.completion.claimed ? 'Réclamée' : data.completion.percent >= 100 ? 'À réclamer' : 'En cours'}</span></div>
+            </div>
+          )}
 
           <div className="panel panel-pad">
             <div className="eyebrow" style={{ marginBottom: 10 }}>Répartition</div>
@@ -225,7 +247,7 @@ export default function WorkDetailPage() {
 
           <div className="notice">
             <Icon name="info" size={15} />
-            <span>Complète les cartes de base (hors éditions numérotées et événements) pour valider la collection.</span>
+            <span>{STATIC_DEMO ? 'Édition statique du catalogue : aucun compte, aucune transaction et aucun serveur ne sont nécessaires.' : 'Complète les cartes de base (hors éditions numérotées et événements) pour valider la collection.'}</span>
           </div>
 
           <div className="panel panel-pad">

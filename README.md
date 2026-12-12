@@ -65,6 +65,21 @@ npm start
 
 `npm start` sert l'API et le client compilé sur http://localhost:3000. Vérification rapide : `GET /api/health` renvoie `{"ok":true,...}`.
 
+### Version statique, sans serveur
+
+Le catalogue et les fiches sont aussi disponibles en **site réellement statique** : aucun serveur Node ni SQLite ne tourne à l'exécution. Les données sont exportées une fois dans `public/static-data.json` (généré, non versionné), puis le site est servi par un hébergeur de fichiers comme GitHub Pages.
+
+```bash
+npm run seed          # crée la base locale si besoin
+npm run build:static  # exporte les données + build dans dist/client
+npm run preview:static # vérifie le build sur http://localhost:4173
+```
+
+- Pages disponibles : la Sphère, les catégories, les univers, les personnages et les cartes.
+- Les images externes sont chargées directement par le navigateur ; il n'y a pas de proxy `/api/image`.
+- Les comptes, favoris, boosters, missions et marché sont **désactivés** : cette édition est en lecture seule. La version complète reste disponible avec `npm run dev` ou `npm start`.
+- GitHub Pages est déployé par `.github/workflows/pages.yml` après chaque push sur `main`, à l'adresse `https://aless-m28.github.io/Collector/`. Le build utilise `VITE_BASE=/Collector/` et un routeur à ancre (`#/catalog`) pour fonctionner sans règle de réécriture serveur.
+
 ### Variables d'environnement
 
 | Variable | Défaut | Rôle |
@@ -222,6 +237,7 @@ En production : servez l'application derrière HTTPS, utilisez un secret de sess
 
 - `npm run typecheck` : client et serveur sans erreur.
 - `npm run build` : build de production réussi.
+- `npm run build:static` : export des 5 123 cartes, 1 065 personnages et 117 univers, puis build statique réussi.
 - API vérifiée : `/api/health`, seed, auth, catalogue, boosters, collection, marché, missions, événements, classements, administration.
 - Parcours navigateur vérifiés manuellement : connexion, dashboard, collection, fiche carte avec 3D, boutique, ouverture de booster et révélation, achat sur le marché.
 - Les captures et scripts de prévisualisation temporaires ne sont pas versionnés.

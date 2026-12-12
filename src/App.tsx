@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from './store';
+import { STATIC_DEMO } from './lib/staticData';
 import { Layout } from './components/Layout';
 import { Crest, Empty, Icon } from './components/ui';
 import AuthPage from './pages/AuthPage';
@@ -23,6 +24,7 @@ import AdminPage from './pages/AdminPage';
 
 const BoosterPage = lazy(() => import('./pages/BoosterPage'));
 const CardDetailPage = lazy(() => import('./pages/CardDetailPage'));
+const Router = STATIC_DEMO ? HashRouter : BrowserRouter;
 
 function Splash() {
   const [slow, setSlow] = useState(false);
@@ -35,11 +37,13 @@ function Splash() {
       <div style={{ textAlign: 'center', maxWidth: 380, padding: 24 }}>
         <div style={{ display: 'flex', justifyContent: 'center', animation: 'cardAura 3s ease-in-out infinite' }}><Crest size={56} /></div>
         <div className="brand-name" style={{ marginTop: 12 }}>COLLECTOR</div>
-        <div className="brand-sub">Le multivers se charge</div>
+        <div className="brand-sub">{STATIC_DEMO ? 'Le catalogue se charge' : 'Le multivers se charge'}</div>
         <div className="spinner" style={{ margin: '20px auto 0' }} />
         {slow && (
           <div style={{ marginTop: 22 }}>
-            <p className="muted small" style={{ lineHeight: 1.6 }}>Le serveur met trop de temps à répondre. Vérifie que le serveur tourne (<code>npm run dev</code> ou <code>npm start</code>).</p>
+            <p className="muted small" style={{ lineHeight: 1.6 }}>
+              {STATIC_DEMO ? 'Le fichier de données statiques met trop de temps à charger.' : 'Le serveur met trop de temps à répondre. Vérifie que le serveur tourne (npm run dev ou npm start).'}
+            </p>
             <button className="btn btn-gold" style={{ marginTop: 10 }} onClick={() => window.location.reload()}>Recharger</button>
           </div>
         )}
@@ -112,40 +116,63 @@ function Toasts() {
   );
 }
 
+function StaticRoutes() {
+  return (
+    <Routes>
+      <Route path="/auth" element={<Navigate to="/catalog" replace />} />
+      <Route element={<Protected />}>
+        <Route path="/" element={<Navigate to="/catalog" replace />} />
+        <Route path="/catalog" element={<EncyclopediaPage />} />
+        <Route path="/catalog/:category" element={<EncyclopediaPage />} />
+        <Route path="/universe/:slug" element={<WorkDetailPage />} />
+        <Route path="/character/:slug" element={<CharacterDetailPage />} />
+        <Route path="/card/:id" element={<Suspense fallback={<div className="loading-block"><div className="spinner" /><span>Chargement de la carte</span></div>}><CardDetailPage /></Suspense>} />
+        <Route path="*" element={<Navigate to="/catalog" replace />} />
+      </Route>
+    </Routes>
+  );
+}
+
+function ServerRoutes() {
+  return (
+    <Routes>
+      <Route path="/auth" element={<AuthGate />} />
+      <Route element={<Protected />}>
+        <Route path="/" element={<DashboardPage />} />
+        <Route path="/shop" element={<ShopPage />} />
+        <Route path="/open/:slug" element={<Suspense fallback={<div className="loading-block"><div className="spinner" /><span>Préparation du sceau</span></div>}><BoosterPage /></Suspense>} />
+        <Route path="/catalog" element={<EncyclopediaPage />} />
+        <Route path="/catalog/:category" element={<EncyclopediaPage />} />
+        <Route path="/universe/:slug" element={<WorkDetailPage />} />
+        <Route path="/character/:slug" element={<CharacterDetailPage />} />
+        <Route path="/card/:id" element={<Suspense fallback={<div className="loading-block"><div className="spinner" /><span>Chargement de la carte</span></div>}><CardDetailPage /></Suspense>} />
+        <Route path="/collection" element={<CollectionPage />} />
+        <Route path="/inventory" element={<InventoryPage />} />
+        <Route path="/market" element={<MarketPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/u/:username" element={<ProfilePage />} />
+        <Route path="/leaderboards" element={<LeaderboardsPage />} />
+        <Route path="/missions" element={<MissionsPage />} />
+        <Route path="/achievements" element={<AchievementsPage />} />
+        <Route path="/events" element={<EventsPage />} />
+        <Route path="/events/:slug" element={<EventDetailPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/admin" element={<AdminPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  );
+}
+
 export default function App() {
   return (
-    <BrowserRouter>
+    <Router>
       <AppProvider>
         <ThemeSync />
         <ScrollToTop />
-        <Routes>
-          <Route path="/auth" element={<AuthGate />} />
-          <Route element={<Protected />}>
-            <Route path="/" element={<DashboardPage />} />
-            <Route path="/shop" element={<ShopPage />} />
-            <Route path="/open/:slug" element={<Suspense fallback={<div className="loading-block"><div className="spinner" /><span>Préparation du sceau</span></div>}><BoosterPage /></Suspense>} />
-            <Route path="/catalog" element={<EncyclopediaPage />} />
-            <Route path="/catalog/:category" element={<EncyclopediaPage />} />
-            <Route path="/universe/:slug" element={<WorkDetailPage />} />
-            <Route path="/character/:slug" element={<CharacterDetailPage />} />
-            <Route path="/card/:id" element={<Suspense fallback={<div className="loading-block"><div className="spinner" /><span>Chargement de la carte</span></div>}><CardDetailPage /></Suspense>} />
-            <Route path="/collection" element={<CollectionPage />} />
-            <Route path="/inventory" element={<InventoryPage />} />
-            <Route path="/market" element={<MarketPage />} />
-            <Route path="/profile" element={<ProfilePage />} />
-            <Route path="/u/:username" element={<ProfilePage />} />
-            <Route path="/leaderboards" element={<LeaderboardsPage />} />
-            <Route path="/missions" element={<MissionsPage />} />
-            <Route path="/achievements" element={<AchievementsPage />} />
-            <Route path="/events" element={<EventsPage />} />
-            <Route path="/events/:slug" element={<EventDetailPage />} />
-            <Route path="/settings" element={<SettingsPage />} />
-            <Route path="/admin" element={<AdminPage />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Route>
-        </Routes>
+        {STATIC_DEMO ? <StaticRoutes /> : <ServerRoutes />}
         <Toasts />
       </AppProvider>
-    </BrowserRouter>
+    </Router>
   );
 }
