@@ -138,6 +138,7 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
   });
 
   function advance() {
+    if (leaving) return;
     if (!revealed) {
       setRevealed(true);
       return;
@@ -219,7 +220,7 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
           {current && (
             revealed ? (
               <div key={`face-${index}`} className={`reveal-card ${leaving ? 'leaving' : ''}`} style={{ ['--r' as any]: meta.color }}>
-                <CardTile card={current.card} serial={current.serial} onSelect={(_card, event) => event.preventDefault()} />
+                <CardTile card={current.card} serial={current.serial} onSelect={() => advance()} />
               </div>
             ) : (
               <div key={`back-${index}`} className={`reveal-card ${leaving ? 'leaving' : ''}`} style={{ ['--r' as any]: '#d4af37' }}>
@@ -292,7 +293,7 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
         })}
       </div>
 
-      <div className="row" style={{ justifyContent: 'center', padding: '0 20px 26px', position: 'relative', zIndex: 6 }}>
+      <div className="row reveal-actions">
         <button className="btn btn-gold btn-lg" onClick={advance} style={{ minWidth: 220 }}>
           {!revealed ? 'Révéler la carte' : index >= total - 1 ? 'Voir le butin' : 'Carte suivante'}
           <Icon name="arrowRight" size={16} />
@@ -303,8 +304,8 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
           </button>
         )}
       </div>
-      <p className="center dim tiny" style={{ paddingBottom: 20, position: 'relative', zIndex: 6 }}>
-        Espace ou bouton pour révéler · Échap pour fermer
+      <p className="center dim tiny reveal-hint">
+        Espace, carte ou bouton pour avancer · Échap pour fermer
       </p>
       <canvas ref={canvasRef} className="particle-canvas" />
     </div>,
