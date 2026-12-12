@@ -19,6 +19,7 @@
       .boot-sub { margin-top: 8px; color: #a09daa; font-size: 13px; letter-spacing: .08em; }
       .boot-error { display: none; margin-top: 18px; max-width: 420px; color: #a09daa; font-size: 13px; line-height: 1.6; }
       .boot-error code { color: #d4af37; }
+      .boot-btn { margin-top: 12px; border: 1px solid #d4af37; background: #d4af37; color: #0a0a0c; border-radius: 8px; padding: 9px 16px; font: inherit; font-weight: 600; cursor: pointer; }
       @keyframes bootPulse { 0%, 100% { opacity: .45; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.04); } }
       @media (prefers-reduced-motion: reduce) { .boot-mark { animation: none; } }
     </style>
@@ -33,6 +34,7 @@
           <div class="boot-error" id="boot-error">
             Le chargement prend trop de temps. Vérifie que le serveur tourne, puis recharge la page.
             <br />Développement : <code>npm run dev</code> · Production : <code>npm run build</code> puis <code>npm start</code>.
+            <br /><button class="boot-btn" type="button" onclick="location.reload()">Recharger</button>
           </div>
           <noscript><p style="color:#a09daa;font-size:13px">Active JavaScript pour ouvrir COLLECTOR.</p></noscript>
         </div>
@@ -46,10 +48,17 @@
           error.style.display = 'block';
           return;
         }
+        window.addEventListener('error', function (event) {
+          var target = event.target;
+          if (target && target.tagName === 'SCRIPT' && error) {
+            error.innerHTML = 'Le script du site n\'a pas pu se charger. Vérifie que le serveur tourne.<br /><button class="boot-btn" type="button" onclick="location.reload()">Recharger</button>';
+            error.style.display = 'block';
+          }
+        }, true);
         window.setTimeout(function () {
           var boot = document.getElementById('boot');
           if (boot && error) error.style.display = 'block';
-        }, 12000);
+        }, 8000);
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>

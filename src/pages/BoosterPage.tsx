@@ -7,6 +7,7 @@ import { useApp } from '../store';
 import { Empty, ErrorBox, Icon, Loading, Progress, RarityLegend, SectionHead } from '../components/ui';
 import { BoosterPack, boosterImage } from '../components/BoosterPack';
 import { PackReveal } from '../components/PackReveal';
+import { shouldUseStaticVisuals } from '../lib/webgl';
 
 export default function BoosterPage() {
   const { slug = '' } = useParams();
@@ -21,6 +22,7 @@ export default function BoosterPage() {
   const lastSlug = useRef<string>('');
 
   const booster = useMemo(() => boosters?.find((item) => item.slug === slug), [boosters, slug]);
+  const staticVisuals = shouldUseStaticVisuals(Boolean(user?.settings?.reducedMotion));
   useDocumentTitle(booster?.name ?? 'Ouverture de booster');
 
   useEffect(() => {
@@ -129,10 +131,10 @@ export default function BoosterPage() {
                 </p>
               )}
 
-              <BoosterPack art={booster.art} name={booster.name} phase={phase} onActivate={openBoost} disabled={busy} />
+              <BoosterPack art={booster.art} name={booster.name} phase={phase} onActivate={openBoost} disabled={busy} staticArt={Boolean(user?.settings?.reducedMotion)} />
 
               <div className="pack-hint" style={{ marginTop: 2 }}>
-                {phase !== 'idle' ? 'Le sceau se déchire…' : 'Fais glisser le paquet · clique pour ouvrir'}
+                {phase !== 'idle' ? 'Le sceau se déchire…' : staticVisuals ? 'Clique sur le sceau pour ouvrir' : 'Fais glisser le paquet · clique pour ouvrir'}
               </div>
             </div>
           </div>

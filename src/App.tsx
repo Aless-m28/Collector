@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from './store';
 import { Layout } from './components/Layout';
@@ -25,13 +25,24 @@ const BoosterPage = lazy(() => import('./pages/BoosterPage'));
 const CardDetailPage = lazy(() => import('./pages/CardDetailPage'));
 
 function Splash() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), 6000);
+    return () => window.clearTimeout(timer);
+  }, []);
   return (
     <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', gap: 18 }}>
-      <div style={{ textAlign: 'center' }}>
+      <div style={{ textAlign: 'center', maxWidth: 380, padding: 24 }}>
         <div style={{ display: 'flex', justifyContent: 'center', animation: 'cardAura 3s ease-in-out infinite' }}><Crest size={56} /></div>
         <div className="brand-name" style={{ marginTop: 12 }}>COLLECTOR</div>
         <div className="brand-sub">Le multivers se charge</div>
         <div className="spinner" style={{ margin: '20px auto 0' }} />
+        {slow && (
+          <div style={{ marginTop: 22 }}>
+            <p className="muted small" style={{ lineHeight: 1.6 }}>Le serveur met trop de temps à répondre. Vérifie que le serveur tourne (<code>npm run dev</code> ou <code>npm start</code>).</p>
+            <button className="btn btn-gold" style={{ marginTop: 10 }} onClick={() => window.location.reload()}>Recharger</button>
+          </div>
+        )}
       </div>
     </div>
   );

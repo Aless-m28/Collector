@@ -8,23 +8,40 @@ export class ApiError extends Error {
   }
 }
 
+const REQUEST_TIMEOUT_MS = 10000;
+const TIMEOUT_MESSAGE = "Le serveur ne répond pas. Vérifie qu'il est démarré, puis recharge la page.";
+
+function isAbortError(error: unknown): boolean {
+  return Boolean(error && typeof error === 'object' && (error as { name?: string }).name === 'AbortError');
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`/api${path}`, {
-    credentials: 'same-origin',
-    headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,
-    ...init,
-  });
-  const text = await response.text();
-  let data: any = null;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    data = text ? JSON.parse(text) : null;
-  } catch {
-    data = null;
+    const response = await fetch(`/api${path}`, {
+      credentials: 'same-origin',
+      headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,
+      ...init,
+      signal: controller.signal,
+    });
+    const text = await response.text();
+    let data: any = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = null;
+    }
+    if (!response.ok) {
+      throw new ApiError(data?.error ?? `Erreur ${response.status}`, response.status);
+    }
+    return data as T;
+  } catch (error) {
+    if (isAbortError(error)) throw new ApiError(TIMEOUT_MESSAGE, 0);
+    throw error;
+  } finally {
+    window.clearTimeout(timer);
   }
-  if (!response.ok) {
-    throw new ApiError(data?.error ?? `Erreur ${response.status}`, response.status);
-  }
-  return data as T;
 }
 
 export const api = {
@@ -56,6 +73,11 @@ export function useApi<T = any>(path: string | null, deps: unknown[] = []): Quer
       return;
     }
     const controller = new AbortController();
+    let timedOut = false;
+    const timer = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, REQUEST_TIMEOUT_MS);
     abortRef.current?.abort();
     abortRef.current = controller;
     setLoading(true);
@@ -63,7 +85,12 @@ export function useApi<T = any>(path: string | null, deps: unknown[] = []): Quer
     fetch(`/api${path}`, { credentials: 'same-origin', signal: controller.signal })
       .then(async (response) => {
         const text = await response.text();
-        const body = text ? JSON.parse(text) : null;
+        let body: any = null;
+        try {
+          body = text ? JSON.parse(text) : null;
+        } catch {
+          body = null;
+        }
         if (!response.ok) throw new ApiError(body?.error ?? `Erreur ${response.status}`, response.status);
         return body;
       })
@@ -71,13 +98,17 @@ export function useApi<T = any>(path: string | null, deps: unknown[] = []): Quer
         if (!controller.signal.aborted) setData(body);
       })
       .catch((err) => {
-        if (err?.name === 'AbortError') return;
-        setError(err instanceof Error ? err.message : 'Erreur inconnue');
+        if (isAbortError(err) && !timedOut) return;
+        setError(timedOut ? TIMEOUT_MESSAGE : err instanceof Error ? err.message : 'Erreur inconnue');
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        window.clearTimeout(timer);
+        if (!controller.signal.aborted || timedOut) setLoading(false);
       });
-    return () => controller.abort();
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, nonce, ...deps]);
 

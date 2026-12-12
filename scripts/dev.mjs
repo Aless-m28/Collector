@@ -6,7 +6,10 @@ function start(command, args, name) {
   const child = spawn(command, args, { stdio: 'inherit', shell: process.platform === 'win32', env: process.env });
   child.on('exit', (code) => {
     console.log(`[${name}] exited with code ${code}`);
-    if (code !== 0) stop(code ?? 1);
+    if (code !== 0) {
+      console.error(`[${name}] s'est arrêté. Lis l'erreur ci-dessus, puis relance npm run dev.`);
+      stop(code ?? 1);
+    }
   });
   children.push(child);
   return child;

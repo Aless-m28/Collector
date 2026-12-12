@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { shouldUseStaticVisuals } from '../lib/webgl';
 import type { Card } from '@shared/types';
 import { RARITY, VARIANT } from '@shared/config';
 import { cardArtDataUri, cardArtSvg } from '../lib/art';
 
 function drawCardTexture(card: Card): Promise<HTMLCanvasElement> {
-  const width = 1024;
-  const height = 1434;
+  const width = 768;
+  const height = 1075;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -99,13 +100,13 @@ function drawCardTexture(card: Card): Promise<HTMLCanvasElement> {
   });
 }
 
-export function Card3D({ card }: { card: Card }) {
+export function Card3D({ card, staticArt }: { card: Card; staticArt?: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState(shouldUseStaticVisuals);
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return;
+    if (!container || failed || staticArt) return;
     let disposed = false;
     let frame = 0;
     let renderer: THREE.WebGLRenderer | null = null;
@@ -113,18 +114,27 @@ export function Card3D({ card }: { card: Card }) {
 
     async function init() {
       try {
-        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-      } catch {
-        setFailed(true);
-        return;
-      }
-      const width = container!.clientWidth;
-      const height = container!.clientHeight;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      renderer.setSize(width, height);
-      renderer.outputColorSpace = THREE.SRGBColorSpace;
-      container!.appendChild(renderer.domElement);
-      renderer.domElement.style.touchAction = 'none';
+        // Wait one frame so the stage has its final size before the GPU buffer exists.
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        if (disposed) return;
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'default' });
+        cleanup.push(() => {
+          renderer?.dispose();
+          renderer?.domElement.remove();
+        });
+        const width = Math.max(1, container!.clientWidth);
+        const height = Math.max(1, container!.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+        renderer.setSize(width, height);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        container!.appendChild(renderer.domElement);
+        renderer.domElement.style.touchAction = 'none';
+        const onContextLost = (event: Event) => {
+          event.preventDefault();
+          if (!disposed) setFailed(true);
+        };
+        renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+        cleanup.push(() => renderer?.domElement.removeEventListener('webglcontextlost', onContextLost));
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
@@ -221,9 +231,12 @@ export function Card3D({ card }: { card: Card }) {
       });
 
       const clock = new THREE.Clock();
-      const animate = () => {
+      let lastFrame = 0;
+      const animate = (now: number) => {
         if (disposed) return;
         frame = requestAnimationFrame(animate);
+        if (now - lastFrame < 33) return;
+        lastFrame = now;
         const elapsed = clock.getElapsedTime();
         if (!dragging) targetY += 0.0035;
         group.rotation.y += (targetY - group.rotation.y) * 0.08;
@@ -233,12 +246,13 @@ export function Card3D({ card }: { card: Card }) {
         particles.rotation.y = elapsed * 0.02;
         renderer!.render(scene, camera);
       };
-      animate();
+      frame = requestAnimationFrame(animate);
 
       const resize = () => {
         if (!container || !renderer) return;
         const w = container.clientWidth;
         const h = container.clientHeight;
+        if (w < 2 || h < 2) return;
         renderer.setSize(w, h);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
@@ -259,9 +273,10 @@ export function Card3D({ card }: { card: Card }) {
         particleGeometry.dispose();
         (particles.material as THREE.Material).dispose();
         texture.dispose();
-        renderer?.dispose();
-        renderer?.domElement.remove();
       });
+      } catch {
+        if (!disposed) setFailed(true);
+      }
     }
 
     void init();
@@ -269,9 +284,9 @@ export function Card3D({ card }: { card: Card }) {
       disposed = true;
       cleanup.forEach((fn) => fn());
     };
-  }, [card]);
+  }, [card, failed, staticArt]);
 
-  if (failed) {
+  if (failed || staticArt) {
     return (
       <div className="stage-3d">
         <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: 30 }} dangerouslySetInnerHTML={{ __html: cardArtSvg(card, true) }} />

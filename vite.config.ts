@@ -12,7 +12,7 @@ export default defineConfig({
     port: 3000,
     strictPort: true,
     proxy: {
-      '/api': { target: 'http://127.0.0.1:3001', changeOrigin: false },
+      '/api': { target: 'http://127.0.0.1:3001', changeOrigin: false, timeout: 15000, proxyTimeout: 15000 },
     },
   },
   build: {

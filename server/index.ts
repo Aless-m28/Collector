@@ -13,10 +13,18 @@ import { marketRouter } from './routes/market';
 import { socialRouter } from './routes/social';
 import { adminRouter } from './routes/admin';
 
-seedDatabase();
-const catalogSync = syncCatalog();
-if (catalogSync.worksAdded > 0) {
-  console.log(`[collector] catalogue étendu : +${catalogSync.worksAdded} univers, +${catalogSync.cardsAdded} cartes`);
+try {
+  seedDatabase();
+} catch (error) {
+  console.error("[collector] initialisation du catalogue impossible ; la base existante est conservée.", error);
+}
+try {
+  const catalogSync = syncCatalog();
+  if (catalogSync.worksAdded > 0) {
+    console.log(`[collector] catalogue étendu : +${catalogSync.worksAdded} univers, +${catalogSync.cardsAdded} cartes`);
+  }
+} catch (error) {
+  console.error("[collector] synchronisation du catalogue impossible ; la base existante est conservée.", error);
 }
 
 const app = express();
@@ -84,6 +92,14 @@ app.use((error: any, _req: express.Request, res: express.Response, _next: expres
 });
 
 const port = Number(process.env.PORT ?? (process.env.NODE_ENV === 'production' ? 3000 : 3001));
-app.listen(port, '0.0.0.0', () => {
+const server = app.listen(port, '0.0.0.0', () => {
   console.log(`COLLECTOR API listening on http://0.0.0.0:${port}`);
+});
+server.on('error', (error: NodeJS.ErrnoException) => {
+  if (error.code === 'EADDRINUSE') {
+    console.error(`[collector] le port ${port} est déjà utilisé. Arrête l'autre serveur puis relance npm run dev ou npm start.`);
+  } else {
+    console.error('[collector] le serveur ne peut pas démarrer.', error);
+  }
+  process.exit(1);
 });

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { shouldUseStaticVisuals } from '../lib/webgl';
 
 const ART_MAP: Record<string, string> = {
   anime: '/art/booster-anime.jpg',
@@ -18,8 +19,8 @@ export function boosterImage(art: string): string {
 }
 
 function drawPack(art: string, name: string): Promise<HTMLCanvasElement> {
-  const width = 900;
-  const height = 1500;
+  const width = 600;
+  const height = 1000;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -107,21 +108,22 @@ function drawPack(art: string, name: string): Promise<HTMLCanvasElement> {
   });
 }
 
-export function BoosterPack({ art, name, phase, onActivate, disabled }: {
+export function BoosterPack({ art, name, phase, onActivate, disabled, staticArt }: {
   art: string;
   name: string;
   phase: 'idle' | 'tearing' | 'opening';
   onActivate: () => void;
   disabled?: boolean;
+  staticArt?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState(shouldUseStaticVisuals);
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return;
+    if (!container || failed || staticArt) return;
     let disposed = false;
     let frame = 0;
     let renderer: THREE.WebGLRenderer | null = null;
@@ -129,19 +131,30 @@ export function BoosterPack({ art, name, phase, onActivate, disabled }: {
 
     async function init() {
       try {
-        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-      } catch {
-        setFailed(true);
-        return;
-      }
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      renderer.setSize(container!.clientWidth, container!.clientHeight);
-      renderer.outputColorSpace = THREE.SRGBColorSpace;
-      container!.appendChild(renderer.domElement);
-      renderer.domElement.style.touchAction = 'none';
+        // Wait one frame so the pack has its final size before the GPU buffer exists.
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        if (disposed) return;
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'default' });
+        teardown.push(() => {
+          renderer?.dispose();
+          renderer?.domElement.remove();
+        });
+        const width = Math.max(1, container!.clientWidth);
+        const height = Math.max(1, container!.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+        renderer.setSize(width, height);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        container!.appendChild(renderer.domElement);
+        renderer.domElement.style.touchAction = 'none';
+        const onContextLost = (event: Event) => {
+          event.preventDefault();
+          if (!disposed) setFailed(true);
+        };
+        renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+        teardown.push(() => renderer?.domElement.removeEventListener('webglcontextlost', onContextLost));
 
-      const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(36, container!.clientWidth / container!.clientHeight, 0.1, 50);
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 50);
       camera.position.set(0, 0, 6.2);
       const group = new THREE.Group();
       scene.add(group);
@@ -217,9 +230,12 @@ export function BoosterPack({ art, name, phase, onActivate, disabled }: {
       });
 
       const clock = new THREE.Clock();
-      const animate = () => {
+      let lastFrame = 0;
+      const animate = (now: number) => {
         if (disposed) return;
         frame = requestAnimationFrame(animate);
+        if (now - lastFrame < 33) return;
+        lastFrame = now;
         const elapsed = clock.getElapsedTime();
         if (!dragging) targetY += 0.0038;
         group.rotation.y += (targetY - group.rotation.y) * 0.07;
@@ -237,12 +253,13 @@ export function BoosterPack({ art, name, phase, onActivate, disabled }: {
         glow.material.opacity = 0.05 + Math.sin(elapsed * 1.2) * 0.02;
         renderer!.render(scene, camera);
       };
-      animate();
+      frame = requestAnimationFrame(animate);
 
       const resize = () => {
         if (!container || !renderer) return;
         const w = container.clientWidth;
         const h = container.clientHeight;
+        if (w < 2 || h < 2) return;
         renderer.setSize(w, h);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
@@ -261,9 +278,10 @@ export function BoosterPack({ art, name, phase, onActivate, disabled }: {
         floor.geometry.dispose();
         (floor.material as THREE.Material).dispose();
         texture.dispose();
-        renderer?.dispose();
-        renderer?.domElement.remove();
       });
+    } catch {
+      if (!disposed) setFailed(true);
+    }
     }
 
     void init();
@@ -273,9 +291,9 @@ export function BoosterPack({ art, name, phase, onActivate, disabled }: {
     };
     // art and name identify the pack; handlers are read through refs
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [art, name]);
+  }, [art, name, failed, staticArt]);
 
-  if (failed) {
+  if (failed || staticArt) {
     return (
       <div className="pack-wrap" onClick={() => !disabled && phase === 'idle' && onActivate()}>
         <img src={boosterImage(art)} alt={name} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 16 }} />

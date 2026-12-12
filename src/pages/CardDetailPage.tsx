@@ -6,6 +6,7 @@ import { api, useApi, useDocumentTitle } from '../lib/api';
 import { useApp } from '../store';
 import { Card3D } from '../components/Card3D';
 import { SellModal } from '../components/SellModal';
+import { shouldUseStaticVisuals } from '../lib/webgl';
 import { Empty, ErrorBox, Icon, Loading, PriceChart, Progress, SectionHead } from '../components/ui';
 
 interface Copy {
@@ -29,7 +30,7 @@ interface CardDetail {
 
 export default function CardDetailPage() {
   const { id = '' } = useParams();
-  const { refresh, toast, play } = useApp();
+  const { refresh, toast, play, user } = useApp();
   const { data, loading, error, reload } = useApi<CardDetail>(id ? `/cards/${id}` : null, [id]);
   const [watched, setWatched] = useState<boolean | null>(null);
   const [sellFor, setSellFor] = useState<Copy | null>(null);
@@ -41,6 +42,7 @@ export default function CardDetailPage() {
   if (!data) return <Empty title="Carte introuvable" text="Cette carte n’existe pas dans le catalogue." action={<Link to="/catalog" className="btn btn-ghost">Explorer</Link>} />;
 
   const { card } = data;
+  const staticVisuals = shouldUseStaticVisuals(Boolean(user?.settings?.reducedMotion));
   const rarity = RARITY[card.rarity];
   const isWatched = watched ?? data.watched;
   const freeCopies = data.copies.filter((copy) => !copy.listing);
@@ -117,9 +119,9 @@ export default function CardDetailPage() {
 
       <div className="detail-grid">
         <div className="card-stage">
-          <Card3D card={card} />
+          <Card3D card={card} staticArt={Boolean(user?.settings?.reducedMotion)} />
           <div className="row-between" style={{ marginTop: 12 }}>
-            <span className="stage-hint" style={{ position: 'static' }}>Glisse pour tourner · vue 3D temps réel</span>
+            <span className="stage-hint" style={{ position: 'static' }}>{staticVisuals ? 'Illustration originale · édition collector' : 'Glisse pour tourner · vue 3D temps réel'}</span>
             <button className={`btn btn-sm ${isWatched ? 'btn-gold' : 'btn-ghost'}`} onClick={toggleWatch}>
               <Icon name="eye" size={14} /> {isWatched ? 'Suivie' : 'Suivre'}
             </button>

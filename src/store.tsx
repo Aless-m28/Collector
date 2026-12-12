@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Notification, User } from '@shared/types';
-import { api } from './lib/api';
+import { ApiError, api } from './lib/api';
 import { sound } from './lib/audio';
 
 export interface MeUser extends User {
@@ -80,14 +80,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
-    try {
-      const data = await api.get<{ user: MeUser | null }>('/me');
-      setUser(data.user);
-    } catch {
-      setUser(null);
-    } finally {
-      setLoading(false);
+    // A cold start can accept the static files before the API is ready.
+    // Retry a failed server response a few times instead of showing the login page.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const data = await api.get<{ user: MeUser | null }>('/me');
+        setUser(data.user);
+        setLoading(false);
+        return;
+      } catch (error) {
+        const retryable = error instanceof TypeError || (error instanceof ApiError && error.status >= 500);
+        if (!retryable || attempt === 2) {
+          setUser(null);
+          setLoading(false);
+          return;
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 600 * (attempt + 1)));
+      }
     }
+    setLoading(false);
   }, []);
 
   const refreshNotifications = useCallback(async () => {

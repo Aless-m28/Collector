@@ -7,6 +7,7 @@ import { Icon } from './ui';
 import { useApp } from '../store';
 import { formatNumber } from '@shared/config';
 import { cardArtSvg } from '../lib/art';
+import { shouldUseStaticVisuals } from '../lib/webgl';
 
 type Phase = 'card' | 'summary';
 
@@ -44,12 +45,12 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
   }, [index, phase, rank, play]);
 
   useEffect(() => {
-    if (phase !== 'card' || rank < 3) return;
+    if (phase !== 'card' || rank < 3 || shouldUseStaticVisuals()) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const dpr = Math.min(window.devicePixelRatio, 2);
+    const dpr = Math.min(window.devicePixelRatio, 1.5);
     canvas.width = window.innerWidth * dpr;
     canvas.height = window.innerHeight * dpr;
     ctx.scale(dpr, dpr);
