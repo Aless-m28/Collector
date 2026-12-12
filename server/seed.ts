@@ -2,6 +2,7 @@ import { all, db, get, initSchema, now, run, tx } from './db';
 import { SEED_WORKS } from './data';
 import { cardsForCharacter, cardsForWork, glyphFor, paletteFor, slugify, valueFor } from './catalog';
 import { hashPassword } from './auth';
+import { applyImageManifest } from './images';
 import { levelFromXp } from '../shared/config';
 import type { Rarity, Variant, WorkKind } from '../shared/types';
 
@@ -233,6 +234,7 @@ export function syncCatalog(): { worksAdded: number; cardsAdded: number } {
       worksAdded += 1;
     }
   });
+  applyImageManifest();
   return { worksAdded, cardsAdded };
 }
 
@@ -519,6 +521,7 @@ export function seedDatabase(force = false): void {
   });
 
   run('UPDATE users SET level = 1 WHERE level IS NULL');
+  applyImageManifest();
 }
 
 function logSeedActivity(_slug: string, _boosterId: number): void {

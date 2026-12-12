@@ -199,10 +199,12 @@ Les entités principales sont reliées en base : `works` → `characters` → `c
 
 ## Illustrations et droits
 
-- Les cartes et portraits sont des **créations originales générées procéduralement** (SVG déterministe par graine) : visage, coiffure, regard, tenue, accessoire, arme et décor uniques. Aucune image officielle, aucun hotlink, aucune réutilisation d'un portrait existant.
-- Les 5 visuels de boosters et de héros dans `public/art/` sont des créations originales générées pour ce projet. Leur provenance est locale et documentée ici.
-- Les noms d'œuvres, de personnages et les marques citées appartiennent à leurs détenteurs respectifs. COLLECTOR est un projet de démonstration indépendant, **sans affiliation** avec ces ayants droit. Les illustrations procédurales sont des interprétations originales et non des représentations officielles.
-- Pour un usage commercial, vérifiez les droits sur les noms et Licences des œuvres et remplacez au besoin le catalogue.
+- Les cartes affichent une **image réelle du personnage ou de l'œuvre** quand elle existe. Les portraits et couvertures viennent d'**AniList** (anime et manga), de **Wikipédia** et de **Fandom** (jeux vidéo). Les URL sont stockées dans `server/image-manifest.json.gz.b64` (JSON compressé ; le script écrit aussi une version lisible en local).
+- Le serveur récupère les images à la demande via `/api/image` et les met en cache dans `data/image-cache`. Le navigateur ne contacte pas directement les sites sources.
+- Si une image manque ou ne charge pas, la carte garde l'**illustration SVG originale** générée procéduralement. Le rendu ne casse donc jamais.
+- Les 5 visuels de boosters et de héros dans `public/art/` sont des créations originales générées pour ce projet.
+- Les images, noms d'œuvres, personnages et marques appartiennent à leurs détenteurs respectifs. COLLECTOR est un projet de démonstration indépendant, **sans affiliation** avec ces ayants droit. Les images sont affichées pour identifier les personnages.
+- Pour un usage commercial, il faut obtenir une licence auprès des ayants droit. Remplacez au besoin le manifeste par vos propres fichiers sous licence.
 
 ## Sécurité et intégrité
 
@@ -229,6 +231,6 @@ Il n'existe pas de suite de tests automatisés : les vérifications ci-dessus so
 ## Limites connues
 
 - La carte de démonstration est fournie par le seed : les annonces, ventes et notifications initiales proviennent des comptes de démonstration, pas d'utilisateurs réels.
-- Les illustrations sont génératives et stylisées ; ce ne sont pas des portraits officiels des personnages.
+- Les images externes couvrent les personnages trouvés sur AniList et Wikipédia. Les autres gardent l'illustration générative. Ce ne sont pas des fichiers achetés ou sous licence ; pour un usage commercial, remplacez-les par des visuels autorisés.
 - La monnaie n'a aucune valeur réelle.
 - Le seed et l'administration sont pensés pour un déploiement mono-instance SQLite. Pour un trafic important, prévoir un vrai service de base de données, un stockage d'images et une politique de sauvegarde.

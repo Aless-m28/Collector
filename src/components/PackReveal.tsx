@@ -7,6 +7,7 @@ import { Icon } from './ui';
 import { useApp } from '../store';
 import { formatNumber } from '@shared/config';
 import { cardArtSvg } from '../lib/art';
+import { ArtImage } from './ArtImage';
 import { shouldUseStaticVisuals } from '../lib/webgl';
 
 type Phase = 'card' | 'summary';
@@ -223,7 +224,7 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
               onClick={() => { if (cardIndex > index) setIndex(cardIndex); }}
               aria-label={item.card.name}
             >
-              <span style={{ display: 'block', width: '100%', height: '100%' }} dangerouslySetInnerHTML={{ __html: cardArtSvg(item.card, true) }} />
+              <ArtImage url={item.card.imageUrl} fallback={cardArtSvg(item.card, true)} alt={item.card.name} style={{ objectPosition: 'center top' }} />
             </button>
           );
         })}

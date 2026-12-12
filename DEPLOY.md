@@ -26,7 +26,11 @@ Le premier démarrage crée le catalogue : 117 univers, 1 065 personnages et 5 1
 
 Le fichier SQLite est écrit dans `/data/collector.db`. Sans volume, Railway remplace le disque à chaque redéploiement et les comptes sont perdus. Le volume est donc obligatoire pour conserver les collections.
 
-Le volume gratuit de Railway fait 0,5 Go. La base actuelle utilise beaucoup moins.
+Le volume gratuit de Railway fait 0,5 Go. La base actuelle utilise beaucoup moins. Les images externes sont mises en cache dans `/data/image-cache` quand `COLLECTOR_DB=/data/collector.db`.
+
+## Images
+
+Les portraits et couvertures viennent d'AniList, de Wikipédia et de Fandom. Ils restent la propriété de leurs auteurs. Le site les affiche pour identifier les personnages. Pour un usage commercial, il faut une licence. Le fichier `server/image-manifest.json.gz.b64` contient les URL (JSON compressé) ; `scripts/fetch-art.ts` le régénère.
 
 ## Comptes
 

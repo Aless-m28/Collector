@@ -5,6 +5,7 @@ import { RARITIES, RARITY, WORK_KIND_LABEL } from '@shared/config';
 import { api, useApi, useDocumentTitle } from '../lib/api';
 import { useApp } from '../store';
 import { workArtSvg } from '../lib/art';
+import { ArtImage } from '../components/ArtImage';
 import { CardTile } from '../components/CardTile';
 import { CharacterTile, Empty, ErrorBox, Icon, Loading, Progress, SectionHead, Stat, Tabs } from '../components/ui';
 
@@ -80,7 +81,9 @@ export default function WorkDetailPage() {
 
       <section className="panel" style={{ marginBottom: 24, overflow: 'hidden' }}>
         <div style={{ position: 'relative', minHeight: 300 }}>
-          <div style={{ position: 'absolute', inset: 0, opacity: 0.75 }} dangerouslySetInnerHTML={{ __html: art }} />
+          <div style={{ position: 'absolute', inset: 0, opacity: 0.75 }}>
+            <ArtImage url={work.imageUrl} fallback={art} alt={work.name} eager style={{ objectPosition: 'center 30%' }} />
+          </div>
           <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, rgba(5,5,9,.97) 0%, rgba(5,5,9,.82) 55%, rgba(5,5,9,.35) 100%), linear-gradient(0deg, #08080c, transparent 45%)' }} />
           <div style={{ position: 'relative', zIndex: 2, padding: '34px 32px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', minHeight: 300 }}>
             <div className="row wrap" style={{ gap: 8, marginBottom: 8 }}>

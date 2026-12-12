@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import type { Card } from '@shared/types';
 import { RARITY, VARIANT } from '@shared/config';
 import { cardArtSvg } from '../lib/art';
+import { ArtImage } from './ArtImage';
 
 export interface CardTileProps {
   card: Card;
@@ -15,7 +16,7 @@ export interface CardTileProps {
   footer?: React.ReactNode;
 }
 
-/** A collectible card with deterministic original art, rarity frame and pointer-tracked holographic sheen. */
+/** A collectible card with a real character image when available, original art otherwise. */
 export const CardTile = memo(function CardTile({ card, count, serial, dim, onSelect, showValue = true, className = '', footer }: CardTileProps) {
   const ref = useRef<HTMLAnchorElement>(null);
   const art = useMemo(() => cardArtSvg(card, card.variant === 'fullart'), [card]);
@@ -61,7 +62,9 @@ export const CardTile = memo(function CardTile({ card, count, serial, dim, onSel
       aria-label={`${card.name}, ${rarity.label}, ${VARIANT[card.variant].label}`}
     >
       <div className="tcg-inner">
-        <div className="tcg-art" dangerouslySetInnerHTML={{ __html: art }} />
+        <div className="tcg-art">
+          <ArtImage url={card.imageUrl} fallback={art} style={{ objectPosition: 'center top' }} />
+        </div>
         <div className="tcg-top">
           <span className="tcg-rarity">{rarity.label}</span>
           {serialLabel && <span className="serial-badge">#{String(serialLabel).padStart(3, '0')}{card.serialMax ? `/${card.serialMax}` : ''}</span>}
@@ -85,7 +88,7 @@ export function CardThumb({ card, width = 74 }: { card: Card; width?: number }) 
   const art = useMemo(() => cardArtSvg(card), [card]);
   return (
     <div className="listing-thumb" style={{ width, ['--r' as any]: RARITY[card.rarity].color }} aria-hidden="true">
-      <div dangerouslySetInnerHTML={{ __html: art }} />
+      <ArtImage url={card.imageUrl} fallback={art} style={{ objectPosition: 'center top' }} />
     </div>
   );
 }

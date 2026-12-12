@@ -4,6 +4,7 @@ import type { Card, Character } from '@shared/types';
 import { RARITIES, RARITY, ROLE_LABEL, WORK_KIND_LABEL } from '@shared/config';
 import { useApi, useDocumentTitle } from '../lib/api';
 import { characterArtSvg } from '../lib/art';
+import { ArtImage } from '../components/ArtImage';
 import { CardTile } from '../components/CardTile';
 import { Empty, ErrorBox, Icon, Loading, Progress } from '../components/ui';
 
@@ -40,7 +41,13 @@ export default function CharacterDetailPage() {
       <section className="panel" style={{ marginBottom: 26, overflow: 'hidden' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 300px) minmax(0, 1fr)', gap: 0 }}>
           <div style={{ position: 'relative', minHeight: 310, borderRight: '1px solid var(--line)' }}>
-            <div style={{ position: 'absolute', inset: 0 }} dangerouslySetInnerHTML={{ __html: art }} />
+            <ArtImage
+              url={character.imageUrl}
+              fallback={art}
+              alt={character.name}
+              style={{ position: 'absolute', inset: 0, objectPosition: 'center 20%' }}
+              eager
+            />
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(0deg, #08080c, transparent 55%)' }} />
           </div>
           <div style={{ padding: '30px 32px' }}>

@@ -5,6 +5,7 @@ import { RARITY } from '@shared/config';
 import { useApp } from '../store';
 import { useApi, useDebounced } from '../lib/api';
 import { cardArtSvg, characterArtSvg, workArtSvg } from '../lib/art';
+import { ArtImage } from './ArtImage';
 import { timeAgo } from '../lib/format';
 import { Avatar, Crest, Icon, KeyHint, Modal } from './ui';
 
@@ -265,21 +266,21 @@ function SearchPalette() {
           {data.works.length > 0 && <div className="command-group">Univers</div>}
           {data.works.map((work) => (
             <button key={`w${work.id}`} className="command-item" style={{ width: '100%', textAlign: 'left' }} onClick={() => go(`/universe/${work.slug}`)}>
-              <div className="thumb" dangerouslySetInnerHTML={{ __html: workArtSvg(work.slug, work.palette, work.glyph, work.kind) }} />
+              <div className="thumb"><ArtImage url={work.imageUrl} fallback={workArtSvg(work.slug, work.palette, work.glyph, work.kind)} alt="" /></div>
               <div><div className="ci-name">{work.name}</div><div className="ci-sub">{work.kind} · {work.genre}</div></div>
             </button>
           ))}
           {data.characters.length > 0 && <div className="command-group">Personnages</div>}
           {data.characters.map((character) => (
             <button key={`c${character.id}`} className="command-item" style={{ width: '100%', textAlign: 'left' }} onClick={() => go(`/character/${character.slug}`)}>
-              <div className="thumb" style={{ borderRadius: '50%' }} dangerouslySetInnerHTML={{ __html: characterArtSvg(character.slug, character.palette, character.glyph, character.work.kind) }} />
+              <div className="thumb" style={{ borderRadius: '50%' }}><ArtImage url={character.imageUrl} fallback={characterArtSvg(character.slug, character.palette, character.glyph, character.work.kind)} alt="" style={{ objectPosition: 'center 20%' }} /></div>
               <div><div className="ci-name">{character.name}</div><div className="ci-sub">{character.work.name}</div></div>
             </button>
           ))}
           {data.cards.length > 0 && <div className="command-group">Cartes</div>}
           {data.cards.map((card) => (
             <button key={`k${card.id}`} className="command-item" style={{ width: '100%', textAlign: 'left' }} onClick={() => go(`/card/${card.id}`)}>
-              <div className="thumb" style={{ border: `1px solid ${RARITY[card.rarity].color}` }} dangerouslySetInnerHTML={{ __html: cardArtSvg(card) }} />
+              <div className="thumb" style={{ border: `1px solid ${RARITY[card.rarity].color}` }}><ArtImage url={card.imageUrl} fallback={cardArtSvg(card)} alt="" style={{ objectPosition: 'center top' }} /></div>
               <div><div className="ci-name">{card.name}</div><div className="ci-sub">{RARITY[card.rarity].label} · {card.workName}</div></div>
             </button>
           ))}

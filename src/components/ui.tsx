@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import type { Character, Work } from '@shared/types';
 import { RARITY, VARIANT } from '@shared/config';
 import { characterArtSvg, workArtSvg } from '../lib/art';
+import { ArtImage } from './ArtImage';
 
 /* ---------------- Icons ---------------- */
 const ICONS: Record<string, React.ReactNode> = {
@@ -283,7 +284,7 @@ export function WorkTile({ work, percent, dense }: { work: Work; percent?: numbe
   const completion = percent ?? (work.totalCards ? (work.ownedCards / work.totalCards) * 100 : 0);
   return (
     <Link to={`/universe/${work.slug}`} className="work-tile" style={{ ['--wc' as any]: work.palette.primary }}>
-      <div className="art" dangerouslySetInnerHTML={{ __html: art }} />
+      <div className="art"><ArtImage url={work.imageUrl} fallback={art} alt={work.name} /></div>
       <div className="glyph">{work.glyph}</div>
       {work.favorite && <span className="fav on"><Icon name="star" size={13} /></span>}
       <div className="info">
@@ -304,7 +305,7 @@ export function CharacterTile({ character }: { character: Character }) {
   const art = useMemo(() => characterArtSvg(character.slug, character.palette, character.glyph, character.work.kind), [character]);
   return (
     <Link to={`/character/${character.slug}`} className="character-tile">
-      <div className="character-orb" dangerouslySetInnerHTML={{ __html: art }} />
+      <div className="character-orb"><ArtImage url={character.imageUrl} fallback={art} alt={character.name} style={{ objectPosition: 'center 20%' }} /></div>
       <div>
         <div className="name">{character.name}</div>
         <div className="origin">{character.work.name}</div>

@@ -4,6 +4,8 @@ import { shouldUseStaticVisuals } from '../lib/webgl';
 import type { Card } from '@shared/types';
 import { RARITY, VARIANT } from '@shared/config';
 import { cardArtDataUri, cardArtSvg } from '../lib/art';
+import { externalImageSrc } from '../lib/images';
+import { ArtImage } from './ArtImage';
 
 function drawCardTexture(card: Card): Promise<HTMLCanvasElement> {
   const width = 768;
@@ -22,8 +24,19 @@ function drawCardTexture(card: Card): Promise<HTMLCanvasElement> {
       ctx.drawImage(image, (width - image.width * scale) / 2, (height - image.height * scale) / 2, image.width * scale, image.height * scale);
       finish();
     };
-    image.onerror = () => finish();
-    image.src = cardArtDataUri(card, true);
+    let triedFallback = false;
+    image.onerror = () => {
+      if (!triedFallback) {
+        triedFallback = true;
+        image.removeAttribute('crossorigin');
+        image.src = cardArtDataUri(card, true);
+        return;
+      }
+      finish();
+    };
+    const remote = externalImageSrc(card.imageUrl);
+    if (remote) image.crossOrigin = 'anonymous';
+    image.src = remote ?? cardArtDataUri(card, true);
 
     function finish() {
       const rarity = RARITY[card.rarity];
@@ -289,7 +302,14 @@ export function Card3D({ card, staticArt }: { card: Card; staticArt?: boolean })
   if (failed || staticArt) {
     return (
       <div className="stage-3d">
-        <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: 30 }} dangerouslySetInnerHTML={{ __html: cardArtSvg(card, true) }} />
+        <ArtImage
+          url={card.imageUrl}
+          fallback={cardArtSvg(card, true)}
+          alt={card.name}
+          className="stage-3d-image"
+          style={{ objectPosition: 'center top' }}
+          eager
+        />
       </div>
     );
   }

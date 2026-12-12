@@ -12,6 +12,7 @@ import { boosterRouter } from './routes/booster';
 import { marketRouter } from './routes/market';
 import { socialRouter } from './routes/social';
 import { adminRouter } from './routes/admin';
+import { imagesRouter } from './routes/images';
 
 try {
   seedDatabase();
@@ -46,6 +47,7 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'collector', time: new Date().toISOString() });
 });
 
+app.use('/api', imagesRouter);
 app.use('/api', authRouter);
 app.use('/api', catalogRouter);
 app.use('/api', collectionRouter);

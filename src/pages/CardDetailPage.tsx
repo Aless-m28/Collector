@@ -7,6 +7,7 @@ import { useApp } from '../store';
 import { Card3D } from '../components/Card3D';
 import { SellModal } from '../components/SellModal';
 import { shouldUseStaticVisuals } from '../lib/webgl';
+import { imageCredit } from '../lib/images';
 import { Empty, ErrorBox, Icon, Loading, PriceChart, Progress, SectionHead } from '../components/ui';
 
 interface Copy {
@@ -121,7 +122,7 @@ export default function CardDetailPage() {
         <div className="card-stage">
           <Card3D card={card} staticArt={Boolean(user?.settings?.reducedMotion)} />
           <div className="row-between" style={{ marginTop: 12 }}>
-            <span className="stage-hint" style={{ position: 'static' }}>{staticVisuals ? 'Illustration originale · édition collector' : 'Glisse pour tourner · vue 3D temps réel'}</span>
+            <span className="stage-hint" style={{ position: 'static' }}>{staticVisuals ? (card.imageUrl ? 'Image externe · édition collector' : 'Illustration originale · édition collector') : 'Glisse pour tourner · vue 3D temps réel'}</span>
             <button className={`btn btn-sm ${isWatched ? 'btn-gold' : 'btn-ghost'}`} onClick={toggleWatch}>
               <Icon name="eye" size={14} /> {isWatched ? 'Suivie' : 'Suivre'}
             </button>
@@ -142,6 +143,7 @@ export default function CardDetailPage() {
               <span className="tag">{VARIANT[card.variant].label}</span>
               {card.serialMax && <span className="tag" style={{ color: 'var(--gold-soft)' }}>Série limitée {card.serialMax}</span>}
               <span className="tag">{data.copies.length > 0 ? `Possédée ×${data.copies.length}` : 'Non possédée'}</span>
+              {card.imageUrl && <span className="tag">Image · {imageCredit(card.imageUrl)}</span>}
             </div>
             <p className="muted" style={{ lineHeight: 1.7 }}>{card.description}</p>
           </div>
