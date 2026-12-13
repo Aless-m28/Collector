@@ -175,7 +175,8 @@ export function initSchema(): void {
     limited_until TEXT,
     featured_work_id INTEGER REFERENCES works(id) ON DELETE SET NULL,
     event_id INTEGER,
-    sort_order INTEGER NOT NULL DEFAULT 0
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    free_per_day INTEGER NOT NULL DEFAULT 0
   );
 
   CREATE TABLE IF NOT EXISTS booster_opens (
@@ -302,30 +303,6 @@ export function initSchema(): void {
   );
   CREATE INDEX IF NOT EXISTS idx_activity_user ON activity(user_id);
 
-  CREATE TABLE IF NOT EXISTS missions (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    code TEXT NOT NULL UNIQUE,
-    title TEXT NOT NULL,
-    description TEXT NOT NULL,
-    scope TEXT NOT NULL CHECK (scope IN ('daily','weekly')),
-    metric TEXT NOT NULL,
-    target INTEGER NOT NULL,
-    reward_coins INTEGER NOT NULL DEFAULT 0,
-    reward_gems INTEGER NOT NULL DEFAULT 0,
-    reward_xp INTEGER NOT NULL DEFAULT 0,
-    active INTEGER NOT NULL DEFAULT 1,
-    sort_order INTEGER NOT NULL DEFAULT 0
-  );
-
-  CREATE TABLE IF NOT EXISTS user_missions (
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    mission_id INTEGER NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
-    period_key TEXT NOT NULL,
-    progress INTEGER NOT NULL DEFAULT 0,
-    claimed INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (user_id, mission_id, period_key)
-  );
-
   CREATE TABLE IF NOT EXISTS mission_refs (
     user_id INTEGER NOT NULL,
     metric TEXT NOT NULL,
@@ -405,7 +382,74 @@ export function initSchema(): void {
     note TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS free_claims (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    booster_id INTEGER NOT NULL REFERENCES boosters(id) ON DELETE CASCADE,
+    day_key TEXT NOT NULL,
+    claimed_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, booster_id, day_key)
+  );
+
+  CREATE TABLE IF NOT EXISTS resistance_purges (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    copies INTEGER NOT NULL,
+    coins INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_resistance_user ON resistance_purges(user_id);
   `);
+
+  // Missions live in their own DDL so an older table can be rebuilt with the monthly scope.
+  db.exec(MISSIONS_DDL);
+  migrate();
+}
+
+const MISSIONS_DDL = `
+  CREATE TABLE IF NOT EXISTS missions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    scope TEXT NOT NULL CHECK (scope IN ('daily','weekly','monthly')),
+    metric TEXT NOT NULL,
+    target INTEGER NOT NULL,
+    reward_coins INTEGER NOT NULL DEFAULT 0,
+    reward_gems INTEGER NOT NULL DEFAULT 0,
+    reward_xp INTEGER NOT NULL DEFAULT 0,
+    difficulty INTEGER NOT NULL DEFAULT 1,
+    active INTEGER NOT NULL DEFAULT 1,
+    sort_order INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE IF NOT EXISTS user_missions (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    mission_id INTEGER NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
+    period_key TEXT NOT NULL,
+    progress INTEGER NOT NULL DEFAULT 0,
+    claimed INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, mission_id, period_key)
+  );
+`;
+
+/** Add a column to an existing database without touching the rows. */
+function ensureColumn(table: string, column: string, definition: string): void {
+  const exists = all<{ name: string }>(`PRAGMA table_info(${table})`).some((row) => row.name === column);
+  if (!exists) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+}
+
+/** Migrate a database built before free packs, monthly quests and the resistance system. */
+function migrate(): void {
+  ensureColumn('boosters', 'free_per_day', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn('missions', 'difficulty', 'INTEGER NOT NULL DEFAULT 1');
+  const sql = get<{ sql: string }>("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'missions'")?.sql ?? '';
+  if (sql && !sql.includes("'monthly'")) {
+    // SQLite cannot change a CHECK constraint: rebuild the two mission tables once.
+    db.exec('DROP TABLE IF EXISTS user_missions;');
+    db.exec('DROP TABLE IF EXISTS missions;');
+    db.exec(MISSIONS_DDL);
+  }
 }
 
 export { DB_PATH };

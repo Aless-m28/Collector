@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { all, get, now, run } from '../db';
 import { requireAuth } from '../auth';
 import {
-  addXp, bumpMissions, checkAchievements, credit, dateKey, logActivity, notify,
+  addXp, bumpMissions, checkAchievements, credit, dateKey, logActivity, metricValue, monthKey, notify,
   periodFor, weekKey,
 } from '../economy';
 import { collectionStats, getUserStats } from '../queries';
@@ -17,7 +17,7 @@ economyRouter.get('/economy/overview', requireAuth, (req, res) => {
   const last = user.last_daily ? new Date(user.last_daily) : null;
   const lastKey = last ? dateKey(last) : null;
   const dailyAvailable = lastKey !== today;
-  const daily = all<any>('SELECT COUNT(*) AS n, COALESCE(SUM(claimed), 0) AS claimed FROM user_missions WHERE user_id = ? AND period_key IN (?,?)', userId, dateKey(), weekKey())[0];
+  const daily = all<any>('SELECT COUNT(*) AS n, COALESCE(SUM(claimed), 0) AS claimed FROM user_missions WHERE user_id = ? AND period_key IN (?,?,?)', userId, dateKey(), weekKey(), monthKey())[0];
   const progress = levelFromXp(user.xp);
   res.json({
     coins: user.coins,
@@ -68,15 +68,19 @@ economyRouter.get('/missions', requireAuth, (req, res) => {
     const period = periodFor(mission.scope);
     const progress = get<any>('SELECT progress, claimed FROM user_missions WHERE user_id = ? AND mission_id = ? AND period_key = ?', userId, mission.id, period);
     const done = (progress?.progress ?? 0) >= mission.target;
+    const today = new Date();
     const periodEnd = mission.scope === 'daily'
       ? new Date(new Date().setHours(24, 0, 0, 0)).toISOString()
-      : (() => { const d = new Date(); const day = d.getDay() || 7; d.setDate(d.getDate() + (8 - day)); d.setHours(0, 0, 0, 0); return d.toISOString(); })();
+      : mission.scope === 'weekly'
+        ? (() => { const d = new Date(); const day = d.getDay() || 7; d.setDate(d.getDate() + (8 - day)); d.setHours(0, 0, 0, 0); return d.toISOString(); })()
+        : new Date(today.getFullYear(), today.getMonth() + 1, 1).toISOString();
     return {
       id: mission.id,
       code: mission.code,
       title: mission.title,
       description: mission.description,
       scope: mission.scope,
+      difficulty: mission.difficulty ?? 1,
       target: mission.target,
       progress: Math.min(progress?.progress ?? 0, mission.target),
       rewardCoins: mission.reward_coins,
@@ -119,47 +123,28 @@ economyRouter.post('/missions/:id/claim', requireAuth, (req, res) => {
 economyRouter.get('/achievements', requireAuth, (req, res) => {
   const userId = req.user!.id;
   checkAchievements(userId);
-  const rows = all<any>(
-    `SELECT a.*, ua.unlocked_at, ua.claimed,
-      CASE a.metric
-        WHEN 'cards_owned' THEN (SELECT COUNT(*) FROM user_cards WHERE user_id = ?)
-        WHEN 'unique_cards' THEN (SELECT COUNT(DISTINCT card_id) FROM user_cards WHERE user_id = ?)
-        WHEN 'total_value' THEN (SELECT COALESCE(SUM(c.value),0) FROM user_cards uc JOIN cards c ON c.id = uc.card_id WHERE uc.user_id = ?)
-        WHEN 'packs_opened' THEN (SELECT COUNT(*) FROM booster_opens WHERE user_id = ?)
-        WHEN 'market_sales' THEN (SELECT COUNT(*) FROM transactions WHERE seller_id = ?)
-        WHEN 'market_purchases' THEN (SELECT COUNT(*) FROM transactions WHERE buyer_id = ?)
-        WHEN 'divine_count' THEN (SELECT COUNT(*) FROM user_cards uc JOIN cards c ON c.id = uc.card_id WHERE uc.user_id = ? AND c.rarity IN ('divine','secret'))
-        WHEN 'secret_count' THEN (SELECT COUNT(*) FROM user_cards uc JOIN cards c ON c.id = uc.card_id WHERE uc.user_id = ? AND c.rarity = 'secret')
-        WHEN 'mythic_count' THEN (SELECT COUNT(*) FROM user_cards uc JOIN cards c ON c.id = uc.card_id WHERE uc.user_id = ? AND c.rarity IN ('mythic','ancient','divine','secret'))
-        WHEN 'works_completed' THEN (SELECT COUNT(*) FROM work_completions WHERE user_id = ?)
-        WHEN 'level' THEN (SELECT level FROM users WHERE id = ?)
-        WHEN 'friends' THEN (SELECT COUNT(*) FROM friends WHERE status = 'accepted' AND (requester_id = ? OR addressee_id = ?))
-        WHEN 'unique_works' THEN (SELECT COUNT(DISTINCT c.work_id) FROM user_cards uc JOIN cards c ON c.id = uc.card_id WHERE uc.user_id = ?)
-        WHEN 'market_volume' THEN (SELECT COALESCE(SUM(price),0) FROM transactions WHERE seller_id = ?)
-        WHEN 'daily_streak' THEN (SELECT daily_streak FROM users WHERE id = ?)
-        WHEN 'bids_placed' THEN (SELECT COUNT(*) FROM bids WHERE bidder_id = ?)
-        WHEN 'offers_made' THEN (SELECT COUNT(*) FROM offers WHERE buyer_id = ?)
-        ELSE 0 END AS progress_value
-     FROM achievements a LEFT JOIN user_achievements ua ON ua.achievement_id = a.id AND ua.user_id = ?
-     ORDER BY a.sort_order`,
-    userId, userId, userId, userId, userId, userId, userId, userId, userId, userId, userId, userId, userId, userId, userId, userId, userId, userId, userId,
-  );
-  res.json(rows.map((r) => ({
-    id: r.id,
-    code: r.code,
-    title: r.title,
-    description: r.description,
-    metric: r.metric,
-    target: r.target,
-    progress: Math.min(Number(r.progress_value ?? 0), r.target),
-    rewardCoins: r.reward_coins,
-    rewardGems: r.reward_gems,
-    rewardXp: r.reward_xp,
-    unlockedAt: r.unlocked_at ?? null,
-    claimed: r.claimed === 1,
-    hidden: r.hidden === 1,
-    rarity: r.rarity,
-  })));
+  const rows = all<any>('SELECT * FROM achievements ORDER BY sort_order, id');
+  const states = all<any>('SELECT achievement_id, unlocked_at, claimed FROM user_achievements WHERE user_id = ?', userId);
+  const byId = new Map(states.map((state) => [state.achievement_id, state]));
+  res.json(rows.map((r) => {
+    const state = byId.get(r.id);
+    return {
+      id: r.id,
+      code: r.code,
+      title: r.title,
+      description: r.description,
+      metric: r.metric,
+      target: r.target,
+      progress: Math.min(metricValue(userId, r.metric), r.target),
+      rewardCoins: r.reward_coins,
+      rewardGems: r.reward_gems,
+      rewardXp: r.reward_xp,
+      unlockedAt: state?.unlocked_at ?? null,
+      claimed: state?.claimed === 1,
+      hidden: r.hidden === 1,
+      rarity: r.rarity,
+    };
+  }));
 });
 
 economyRouter.post('/achievements/:id/claim', requireAuth, (req, res) => {

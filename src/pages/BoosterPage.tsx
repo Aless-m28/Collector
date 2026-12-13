@@ -50,8 +50,14 @@ export default function BoosterPage() {
 
   async function openBoost() {
     if (!booster || phase !== 'idle' || busy) return;
-    const shortOnCoins = currency === 'coins' && (user?.coins ?? 0) < booster.priceCoins;
-    const shortOnGems = currency === 'gems' && (user?.gems ?? 0) < booster.priceGems;
+    const free = (booster.freePerDay ?? 0) > 0;
+    if (free && booster.freeAvailable === false) {
+      toast('Sceau gratuit déjà ouvert aujourd’hui. Reviens demain.', 'error');
+      play('error');
+      return;
+    }
+    const shortOnCoins = !free && currency === 'coins' && (user?.coins ?? 0) < booster.priceCoins;
+    const shortOnGems = !free && currency === 'gems' && (user?.gems ?? 0) < booster.priceGems;
     if (shortOnCoins || shortOnGems) {
       toast(currency === 'gems' ? 'Gems insuffisants.' : 'Coins insuffisants.', 'error');
       play('error');
@@ -68,6 +74,7 @@ export default function BoosterPage() {
         setBusy(false);
         void refresh();
         reloadPity();
+        if (free) reload();
       }, 700);
     } catch (err) {
       setPhase('idle');
@@ -93,8 +100,11 @@ export default function BoosterPage() {
   const counter = pity?.counters?.[booster.slug] ?? 0;
   const threshold = pity?.threshold ?? 30;
   const remaining = Math.max(0, threshold - counter);
+  const isFree = (booster.freePerDay ?? 0) > 0;
+  const freeAvailable = !isFree || booster.freeAvailable !== false;
   const coinAffordable = booster.priceCoins === 0 ? false : (user?.coins ?? 0) >= booster.priceCoins;
   const gemAffordable = booster.priceGems === 0 ? false : (user?.gems ?? 0) >= booster.priceGems;
+  const canOpen = isFree ? freeAvailable : currency === 'coins' ? coinAffordable : gemAffordable;
 
   return (
     <div>
@@ -114,6 +124,11 @@ export default function BoosterPage() {
               <p className="muted small center" style={{ maxWidth: 430, margin: '8px 0 10px' }}>{booster.description}</p>
 
               <div className="row" style={{ gap: 8, marginTop: 16, marginBottom: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
+                {isFree && (
+                  <span className="btn btn-ghost" style={{ pointerEvents: 'none', color: 'var(--gold-soft)' }}>
+                    <Icon name="sparkle" size={15} /> Gratuit · 1 par jour
+                  </span>
+                )}
                 {booster.priceCoins > 0 && (
                   <button className={`btn ${currency === 'coins' ? 'btn-gold' : 'btn-ghost'}`} onClick={() => setCurrency('coins')} disabled={phase !== 'idle'}>
                     <span style={{ color: currency === 'coins' ? '#141005' : 'var(--gold)' }}>◈</span>
@@ -126,11 +141,16 @@ export default function BoosterPage() {
                     {booster.priceGems} gems
                   </button>
                 )}
-                <button className="btn btn-gold btn-lg" onClick={openBoost} disabled={busy || phase !== 'idle' || (currency === 'coins' ? !coinAffordable : !gemAffordable)}>
+                <button className="btn btn-gold btn-lg" onClick={openBoost} disabled={busy || phase !== 'idle' || !canOpen}>
                   {busy ? <span className="spinner" /> : <Icon name="pack" size={16} />}
-                  Ouvrir le booster
+                  {isFree ? 'Ouvrir mon sceau gratuit' : 'Ouvrir le booster'}
                 </button>
               </div>
+              {isFree && !freeAvailable && (
+                <p className="tiny" style={{ color: '#ffd28a', marginTop: 8 }}>
+                  Ton sceau gratuit du jour est déjà ouvert. Reviens demain pour le prochain.
+                </p>
+              )}
               {!coinAffordable && currency === 'coins' && booster.priceCoins > 0 && (
                 <p className="tiny" style={{ color: '#ff9d9d', marginTop: 8 }}>
                   Il te manque {(booster.priceCoins - (user?.coins ?? 0)).toLocaleString('fr-FR')} coins. Complète des missions pour en gagner.

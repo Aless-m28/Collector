@@ -76,7 +76,14 @@ export function weekKey(date = new Date()): string {
   return `${tmp.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
 }
 
-export function periodFor(scope: 'daily' | 'weekly'): string {
+export type MissionScope = 'daily' | 'weekly' | 'monthly';
+
+export function monthKey(date = new Date()): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function periodFor(scope: MissionScope): string {
+  if (scope === 'monthly') return monthKey();
   return scope === 'daily' ? dateKey() : weekKey();
 }
 
@@ -85,7 +92,7 @@ export function periodFor(scope: 'daily' | 'weekly'): string {
  * `ref` makes "explore a new work" style missions idempotent.
  */
 export function bumpMissions(userId: number, metric: string, amount = 1, ref?: string): number[] {
-  const missions = all<{ id: number; scope: 'daily' | 'weekly'; target: number }>(
+  const missions = all<{ id: number; scope: MissionScope; target: number }>(
     'SELECT id, scope, target FROM missions WHERE active = 1 AND metric = ?', metric,
   );
   const completed: number[] = [];
@@ -140,6 +147,12 @@ export const METRIC_SQL: Record<string, string> = {
   market_volume: 'SELECT COALESCE(SUM(price),0) FROM transactions WHERE seller_id = ?',
   daily_streak: 'SELECT daily_streak FROM users WHERE id = ?',
   achievements: 'SELECT COUNT(*) FROM user_achievements WHERE user_id = ?',
+  free_packs: 'SELECT COUNT(*) FROM free_claims WHERE user_id = ?',
+  cards_purged: 'SELECT COALESCE(SUM(copies), 0) FROM resistance_purges WHERE user_id = ?',
+  resistance_runs: 'SELECT COUNT(*) FROM resistance_purges WHERE user_id = ?',
+  missions_claimed: 'SELECT COUNT(*) FROM user_missions WHERE user_id = ? AND claimed = 1',
+  monthly_claimed: 'SELECT COUNT(*) FROM user_missions um JOIN missions m ON m.id = um.mission_id WHERE um.user_id = ? AND um.claimed = 1 AND m.scope = \'monthly\'',
+  legendary_count: "SELECT COUNT(*) FROM user_cards uc JOIN cards c ON c.id = uc.card_id WHERE uc.user_id = ? AND c.rarity IN ('legendary','mythic','ancient','divine','secret')",
   bids_placed: 'SELECT COUNT(*) FROM bids WHERE bidder_id = ?',
   offers_made: 'SELECT COUNT(*) FROM offers WHERE buyer_id = ?',
 };

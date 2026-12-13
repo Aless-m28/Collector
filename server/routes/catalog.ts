@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { all, get, now, run } from '../db';
 import { CARD_COLUMNS, CARD_FROM, mapCard } from '../queries';
-import { bumpMissions, workProgress } from '../economy';
+import { bumpMissions, dateKey, workProgress } from '../economy';
 import { requireAuth } from '../auth';
 import { RARITIES } from '../../shared/config';
 import type { Work, Character } from '../../shared/types';
@@ -320,13 +320,16 @@ catalogRouter.get('/search', (req, res) => {
   res.json({ works, characters, cards });
 });
 
-catalogRouter.get('/boosters', (_req, res) => {
+catalogRouter.get('/boosters', (req, res) => {
   const rows = all<any>(
     `SELECT b.*, (SELECT COUNT(*) FROM booster_opens bo WHERE bo.booster_id = b.id) AS pack_count,
       w.slug AS featured_slug, w.name AS featured_name
      FROM boosters b LEFT JOIN works w ON w.id = b.featured_work_id
      WHERE b.active = 1 ORDER BY b.sort_order`,
   );
+  const freeClaims = req.user
+    ? new Set(all<{ booster_id: number }>('SELECT booster_id FROM free_claims WHERE user_id = ? AND day_key = ?', req.user.id, dateKey()).map((row) => row.booster_id))
+    : new Set<number>();
   res.json(rows.map((b) => ({
     id: b.id,
     slug: b.slug,
@@ -341,6 +344,8 @@ catalogRouter.get('/boosters', (_req, res) => {
     active: b.active === 1,
     limitedUntil: b.limited_until,
     packCount: Number(b.pack_count ?? 0),
+    freePerDay: Number(b.free_per_day ?? 0),
+    freeAvailable: Number(b.free_per_day ?? 0) > 0 && !freeClaims.has(b.id),
     featuredWork: b.featured_slug ? { slug: b.featured_slug, name: b.featured_name } : null,
     eventId: b.event_id,
   })));

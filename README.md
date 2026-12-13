@@ -140,6 +140,7 @@ Les autres collectionneurs de démonstration (`Orion`, `Nyx`, `Kitsune`, `Sable`
 ### Boosters
 
 - Boosters Anime, Manga, Gaming, Multivers et boosters d'événement.
+- **Sceau de l'Aube** gratuit une fois par jour et par compte, sans coins ni gems.
 - Probabilités affichées, pity Légendaire+/Mythic+, prix en coins ou gems.
 - Résultat **calculé, débité et enregistré côté serveur avant l'animation**.
 - Ouverture 3D du paquet, déchirure, particules, lumières, sons WebAudio.
@@ -152,6 +153,8 @@ Les autres collectionneurs de démonstration (`Orion`, `Nyx`, `Kitsune`, `Sable`
 - Mode « cartes manquantes » pour visualiser les trous d'un univers.
 - Doublons, favoris, valeur totale, complétion globale et par univers.
 - Inventaire dédié : quantités, numéros de série, obtention, actions de vente.
+- **La Résistance** : défausse les doublons sous Légendaire, ou toutes les cartes sous Légendaire en mode total.
+  Les cartes Légendaire+, les favoris et les cartes en vente sont toujours conservés ; chaque carte défaussée paie des coins.
 - Vitrines publiques sur les profils.
 
 ### Marché
@@ -165,7 +168,8 @@ Les autres collectionneurs de démonstration (`Orion`, `Nyx`, `Kitsune`, `Sable`
 ### Économie et progression
 
 - Deux monnaies : **coins** (principale) et **gems** (premium).
-- Récompense quotidienne, missions journalières et hebdomadaires, succès, récompenses de niveau et de collection.
+- Récompense quotidienne, missions journalières, hebdomadaires et mensuelles, succès, récompenses de niveau et de collection.
+- Chaque mission porte un palier de difficulté (Facile, Moyenne, Difficile, Extrême) et plus la quête est dure, plus les coins, gems et XP sont élevés.
 - XP, niveaux, titres, objectifs de collection.
 - Événements temporaires avec boosters et cartes exclusives, défis et récompenses.
 - Classements : valeur, nombre de cartes, Divines & Secrets, collections terminées, niveau, activité marché, anime, gaming.

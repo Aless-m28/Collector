@@ -7,11 +7,20 @@ import { Empty, ErrorBox, Icon, Loading, Progress, Stat, Tabs } from '../compone
 
 type MissionRow = Mission & { readyToClaim?: boolean };
 
-type Scope = 'daily' | 'weekly';
+type Scope = 'daily' | 'weekly' | 'monthly';
 
 const SCOPE_LABEL: Record<Scope, string> = {
   daily: 'Quotidienne',
   weekly: 'Hebdomadaire',
+  monthly: 'Mensuelle',
+};
+
+// A harder quest always pays more: the server stores the tier with the mission.
+const DIFFICULTY: Record<number, { label: string; color: string }> = {
+  1: { label: 'Facile', color: '#63c48b' },
+  2: { label: 'Moyenne', color: '#4fa8ff' },
+  3: { label: 'Difficile', color: '#ff9d45' },
+  4: { label: 'Extrême', color: '#ff5ea8' },
 };
 
 export default function MissionsPage() {
@@ -26,6 +35,7 @@ export default function MissionsPage() {
 
   const daily = missions.filter((mission) => mission.scope === 'daily');
   const weekly = missions.filter((mission) => mission.scope === 'weekly');
+  const monthly = missions.filter((mission) => mission.scope === 'monthly');
   const ready = missions.filter((mission) => isReady(mission));
   const completed = missions.filter((mission) => mission.progress >= mission.target);
   const claimed = missions.filter((mission) => mission.claimed);
@@ -59,8 +69,8 @@ export default function MissionsPage() {
         <div className="eyebrow">Progression</div>
         <h1 className="page-title">Missions <em>du multivers</em></h1>
         <p className="page-sub">
-          Chaque jour et chaque semaine, de nouveaux objectifs. Ouvre des sceaux, explore les univers, anime le marché et
-          transforme l’effort en coins, gems et expérience.
+          Des objectifs quotidiens, hebdomadaires et mensuels. Plus la quête est dure, meilleures sont les récompenses.
+          Ouvre des sceaux, explore les univers, anime le marché et transforme l’effort en coins, gems et expérience.
         </p>
       </div>
 
@@ -70,7 +80,7 @@ export default function MissionsPage() {
       {!loading && !error && (
         <>
           <div className="stat-grid" style={{ marginBottom: 22 }}>
-            <Stat label="Missions actives" value={missions.length} sub={`${daily.length} quotidiennes · ${weekly.length} hebdomadaires`} />
+            <Stat label="Missions actives" value={missions.length} sub={`${daily.length} jours · ${weekly.length} semaines · ${monthly.length} mois`} />
             <Stat label="À réclamer" value={ready.length} gold sub={ready.length ? 'Récompenses disponibles' : 'Tout est à jour'} />
             <Stat label="Terminées" value={completed.length} sub={`${claimed.length} déjà réclamées`} />
             <Stat
@@ -86,12 +96,15 @@ export default function MissionsPage() {
             items={[
               { key: 'daily', label: 'Quotidiennes', count: daily.length },
               { key: 'weekly', label: 'Hebdomadaires', count: weekly.length },
+              { key: 'monthly', label: 'Mensuelles', count: monthly.length },
             ]}
           />
 
           <div className="row-between" style={{ margin: '18px 0 14px' }}>
             <div className="small muted">
-              {scope === 'daily' ? 'Renouvellement chaque jour à minuit.' : 'Renouvellement chaque lundi à minuit.'}
+              {scope === 'daily' ? 'Renouvellement chaque jour à minuit.'
+                : scope === 'weekly' ? 'Renouvellement chaque lundi à minuit.'
+                : 'Renouvellement le 1er de chaque mois à minuit.'}
             </div>
             <button className="btn btn-sm btn-ghost" onClick={reload} disabled={claiming !== null}>
               <Icon name="refresh" size={13} /> Actualiser
@@ -128,7 +141,18 @@ export default function MissionsPage() {
                           <p>{mission.description}</p>
                         </div>
                       </div>
-                      <span className="tag" style={{ flex: 'none' }}>{SCOPE_LABEL[mission.scope]}</span>
+                      <div className="stack-sm" style={{ flex: 'none', alignItems: 'flex-end', gap: 5 }}>
+                        <span className="tag">{SCOPE_LABEL[mission.scope]}</span>
+                        <span
+                          className="tag"
+                          style={{
+                            color: (DIFFICULTY[mission.difficulty] ?? DIFFICULTY[1]).color,
+                            borderColor: `${(DIFFICULTY[mission.difficulty] ?? DIFFICULTY[1]).color}55`,
+                          }}
+                        >
+                          {DIFFICULTY[mission.difficulty]?.label ?? 'Facile'}
+                        </span>
+                      </div>
                     </div>
 
                     <div className="mission-reward" style={{ marginTop: 14 }}>

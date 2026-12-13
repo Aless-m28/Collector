@@ -10,7 +10,7 @@ import { STATIC_DEMO } from '../lib/staticData';
 
 const CATEGORY_LABEL: Record<string, string> = {
   anime: 'Anime', manga: 'Manga', gaming: 'Gaming', characters: 'Personnages',
-  multiverse: 'Multivers', premium: 'Premium', event: 'Événement',
+  multiverse: 'Multivers', premium: 'Premium', event: 'Événement', free: 'Gratuit',
 };
 
 export default function ShopPage() {
@@ -25,6 +25,7 @@ export default function ShopPage() {
   }, [data]);
 
   const boosters = (data ?? []).filter((booster) => category === 'all' || booster.category === category);
+  const freeBooster = (data ?? []).find((booster) => (booster.freePerDay ?? 0) > 0);
 
   return (
     <div>
@@ -43,6 +44,34 @@ export default function ShopPage() {
           <span className="currency"><span className="gem">◇</span>{user?.gems ?? 0}</span>
         </div>
       </div>
+
+      {freeBooster && (
+        <Link
+          to={`/open/${freeBooster.slug}`}
+          className="panel panel-pad panel-hover"
+          style={{
+            display: 'block', marginBottom: 18,
+            borderColor: 'rgba(212,175,55,.4)',
+            background: 'linear-gradient(120deg, rgba(212,175,55,.14), rgba(10,10,15,.7) 58%)',
+          }}
+        >
+          <div className="row-between wrap" style={{ gap: 12 }}>
+            <div className="row" style={{ gap: 12 }}>
+              <span className="feed-icon" style={{ color: 'var(--gold)', borderColor: 'rgba(212,175,55,.45)' }}><Icon name="sparkle" size={16} /></span>
+              <div>
+                <div className="eyebrow">Cadeau quotidien</div>
+                <div className="display" style={{ fontSize: 22 }}>{freeBooster.name}</div>
+                <p className="small muted" style={{ marginTop: 3 }}>
+                  {freeBooster.cardsPerPack} cartes offertes chaque jour, sans coins ni gems.
+                </p>
+              </div>
+            </div>
+            <span className="tag" style={{ color: 'var(--gold-soft)', borderColor: 'rgba(212,175,55,.4)' }}>
+              {freeBooster.freeAvailable === false ? 'Déjà ouvert aujourd’hui' : 'Gratuit · disponible'}
+            </span>
+          </div>
+        </Link>
+      )}
 
       <div className="filters">
         {categories.map((item) => (
@@ -76,8 +105,14 @@ export default function ShopPage() {
               <RarityLegend odds={booster.odds} />
               <div className="booster-price" style={{ marginTop: 14 }}>
                 <div className="row" style={{ gap: 10 }}>
-                  {booster.priceCoins > 0 && <span className="price-pill"><span className="coin">◈</span>{booster.priceCoins.toLocaleString('fr-FR')}</span>}
-                  {booster.priceGems > 0 && <span className="price-pill"><span className="gem">◇</span>{booster.priceGems}</span>}
+                  {(booster.freePerDay ?? 0) > 0 ? (
+                    <span className="price-pill"><Icon name="sparkle" size={12} style={{ color: 'var(--gold)' }} />Gratuit · 1/jour</span>
+                  ) : (
+                    <>
+                      {booster.priceCoins > 0 && <span className="price-pill"><span className="coin">◈</span>{booster.priceCoins.toLocaleString('fr-FR')}</span>}
+                      {booster.priceGems > 0 && <span className="price-pill"><span className="gem">◇</span>{booster.priceGems}</span>}
+                    </>
+                  )}
                 </div>
                 <Link to={`/open/${booster.slug}`} className="btn btn-sm btn-gold">Ouvrir</Link>
               </div>

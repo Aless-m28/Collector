@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { all, get, now, run, tx } from '../db';
 import { requireAuth, rateLimit } from '../auth';
-import { addXp, bumpEvent, bumpMissions, checkAchievements, credit, debit, logActivity } from '../economy';
+import { addXp, bumpEvent, bumpMissions, checkAchievements, credit, dateKey, debit, logActivity } from '../economy';
 import { CARD_COLUMNS, CARD_FROM, mapCard } from '../queries';
 import type { PackCardResult, Rarity } from '../../shared/types';
 
@@ -78,15 +78,21 @@ boosterRouter.post('/boosters/:slug/open', requireAuth, rateLimit('booster', 30,
     res.status(400).json({ error: 'Ce booster limité est terminé.' });
     return;
   }
+  // A free booster carries no price: it opens once per day, for every player.
+  const isFree = Number(booster.free_per_day ?? 0) > 0;
   const currency = req.body?.currency === 'gems' ? 'gems' : 'coins';
-  const costCoins = currency === 'coins' ? booster.price_coins : 0;
-  const costGems = currency === 'gems' ? booster.price_gems : 0;
-  if (currency === 'gems' && booster.price_gems <= 0) {
+  const costCoins = isFree ? 0 : currency === 'coins' ? booster.price_coins : 0;
+  const costGems = isFree ? 0 : currency === 'gems' ? booster.price_gems : 0;
+  if (!isFree && currency === 'gems' && booster.price_gems <= 0) {
     res.status(400).json({ error: 'Ce booster ne s’achète pas en gems.' });
     return;
   }
-  if (costCoins === 0 && costGems === 0) {
+  if (!isFree && costCoins === 0 && costGems === 0) {
     res.status(400).json({ error: 'Ce booster n’a pas de prix configuré.' });
+    return;
+  }
+  if (isFree && get('SELECT 1 AS x FROM free_claims WHERE user_id = ? AND booster_id = ? AND day_key = ?', userId, booster.id, dateKey())) {
+    res.status(400).json({ error: 'Sceau gratuit déjà ouvert aujourd’hui. Reviens demain.' });
     return;
   }
   const pool = poolFor(booster);
@@ -115,7 +121,13 @@ boosterRouter.post('/boosters/:slug/open', requireAuth, rateLimit('booster', 30,
 
   // All draws are computed server-side inside one transaction; the client only receives the result.
   const result = tx(() => {
-    if (!debit(userId, costCoins, costGems, 'booster', `Ouverture ${booster.name}`)) {
+    if (isFree) {
+      const claim = run(
+        'INSERT OR IGNORE INTO free_claims (user_id, booster_id, day_key, claimed_at) VALUES (?,?,?,?)',
+        userId, booster.id, dateKey(), now(),
+      );
+      if (claim.changes === 0) throw Object.assign(new Error('Sceau gratuit déjà ouvert aujourd’hui.'), { status: 400 });
+    } else if (!debit(userId, costCoins, costGems, 'booster', `Ouverture ${booster.name}`)) {
       throw Object.assign(new Error('Paiement refusé'), { status: 400 });
     }
     const draws: { card: PoolCard; isNew: boolean; serial: number | null; userCardId: number }[] = [];
@@ -176,6 +188,7 @@ boosterRouter.post('/boosters/:slug/open', requireAuth, rateLimit('booster', 30,
   const xpGained = cards.reduce((sum, card) => sum + 8 + RARITY_ORDER.indexOf(card.card.rarity) * 5, 0);
   const xpResult = addXp(userId, xpGained);
   bumpMissions(userId, 'open_pack', 1);
+  if (isFree) bumpMissions(userId, 'free_pack', 1);
   if (booster.event_id) bumpMissions(userId, 'event_pack', 1);
   const epicPlus = cards.filter((card) => RARITY_ORDER.indexOf(card.card.rarity) >= 3).length;
   if (epicPlus > 0) bumpMissions(userId, 'epic_pull', epicPlus);
@@ -195,6 +208,7 @@ boosterRouter.post('/boosters/:slug/open', requireAuth, rateLimit('booster', 30,
     booster: { slug: booster.slug, name: booster.name, art: booster.art },
     cards,
     pity: { counter: result.counter, threshold: PITY_THRESHOLD },
+    free: isFree,
     xpGained,
     leveledUp: xpResult.leveledUp,
     newLevel: xpResult.level,

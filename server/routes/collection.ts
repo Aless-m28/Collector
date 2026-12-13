@@ -1,8 +1,8 @@
 import { Router } from 'express';
-import { all, get, now, run } from '../db';
+import { all, get, now, run, tx } from '../db';
 import { requireAuth } from '../auth';
 import { collectionStats, CARD_COLUMNS, CARD_FROM, mapCard } from '../queries';
-import { bumpMissions, tryCompleteWork } from '../economy';
+import { addXp, bumpMissions, checkAchievements, credit, logActivity, notify, tryCompleteWork } from '../economy';
 
 export const collectionRouter = Router();
 
@@ -197,4 +197,117 @@ collectionRouter.get('/inventory', requireAuth, (req, res) => {
     })),
     total, page, limit, pages: Math.max(1, Math.ceil(total / limit)),
   });
+});
+
+/* ---------------- La Résistance ---------------- */
+
+type PurgeMode = 'duplicates' | 'purge';
+
+interface PurgeRow {
+  user_card_id: number;
+  card_id: number;
+  rarity: string;
+  value: number;
+  favorite: number;
+  listing_id: number | null;
+}
+
+/**
+ * Cards below Legendary are candidates. Favorites and cards on sale are always kept.
+ * "duplicates" keeps one copy of each card, "purge" discards every copy below Legendary.
+ */
+function resistancePlan(userId: number, mode: PurgeMode) {
+  const rows = all<PurgeRow>(
+    `SELECT uc.id AS user_card_id, uc.card_id, uc.favorite, c.rarity, c.value, l.id AS listing_id
+     FROM user_cards uc JOIN cards c ON c.id = uc.card_id
+     LEFT JOIN market_listings l ON l.user_card_id = uc.id AND l.status = 'active'
+     WHERE uc.user_id = ? AND c.rarity NOT IN ('legendary','mythic','ancient','divine','secret')
+     ORDER BY uc.id`,
+    userId,
+  );
+  const free = rows.filter((row) => !row.favorite && !row.listing_id);
+  const groups = new Map<number, PurgeRow[]>();
+  for (const row of free) {
+    const list = groups.get(row.card_id) ?? [];
+    list.push(row);
+    groups.set(row.card_id, list);
+  }
+  const discard: PurgeRow[] = [];
+  for (const list of groups.values()) {
+    if (mode === 'purge') discard.push(...list);
+    else if (list.length > 1) discard.push(...list.slice(1));
+  }
+  const ratio = mode === 'purge' ? 0.5 : 0.35;
+  const payout = (value: number) => Math.max(5, Math.round((value * ratio) / 5) * 5);
+  return {
+    mode,
+    copies: discard.length,
+    cards: new Set(discard.map((row) => row.card_id)).size,
+    coins: discard.reduce((sum, row) => sum + payout(row.value), 0),
+    protectedCount: rows.filter((row) => row.favorite || row.listing_id).length,
+    remaining: rows.length - discard.length,
+    ids: discard.map((row) => row.user_card_id),
+  };
+}
+
+function resistanceSummary(plan: ReturnType<typeof resistancePlan>) {
+  return {
+    mode: plan.mode,
+    copies: plan.copies,
+    cards: plan.cards,
+    coins: plan.coins,
+    protectedCount: plan.protectedCount,
+    remaining: plan.remaining,
+  };
+}
+
+collectionRouter.get('/resistance/preview', requireAuth, (req, res) => {
+  const userId = req.user!.id;
+  const duplicates = resistancePlan(userId, 'duplicates');
+  const purge = resistancePlan(userId, 'purge');
+  res.json({
+    duplicates: resistanceSummary(duplicates),
+    purge: resistanceSummary(purge),
+    totalBelowLegendary: duplicates.remaining + duplicates.copies,
+  });
+});
+
+collectionRouter.post('/resistance/apply', requireAuth, (req, res) => {
+  const mode: PurgeMode = req.body?.mode === 'purge' ? 'purge' : 'duplicates';
+  if (mode === 'purge' && req.body?.confirm !== 'RESISTANCE') {
+    res.status(400).json({ error: 'Confirmation requise pour la purge totale.' });
+    return;
+  }
+  const userId = req.user!.id;
+  const plan = resistancePlan(userId, mode);
+  if (plan.copies === 0) {
+    res.status(400).json({ error: mode === 'purge' ? 'Aucune carte sous Légendaire à défausser.' : 'Aucun doublon sous Légendaire à défausser.' });
+    return;
+  }
+  tx(() => {
+    for (let index = 0; index < plan.ids.length; index += 400) {
+      const chunk = plan.ids.slice(index, index + 400);
+      run(
+        `DELETE FROM user_cards WHERE user_id = ? AND id IN (${chunk.map(() => '?').join(',')})`,
+        userId, ...chunk,
+      );
+    }
+    run(
+      'INSERT INTO resistance_purges (user_id, copies, coins, created_at) VALUES (?,?,?,?)',
+      userId, plan.copies, plan.coins, now(),
+    );
+    credit(
+      userId, plan.coins, 0, 'resistance',
+      mode === 'purge'
+        ? `Résistance totale — ${plan.copies} cartes défaussées`
+        : `Doublons défaussés — ${plan.copies} cartes`,
+    );
+  });
+  addXp(userId, Math.min(500, 20 + plan.copies * 2));
+  bumpMissions(userId, 'purge_cards', plan.copies);
+  bumpMissions(userId, 'resistance_runs', 1);
+  checkAchievements(userId);
+  notify(userId, 'resistance', `La Résistance a défaussé ${plan.copies} cartes. +${plan.coins} coins.`);
+  logActivity(userId, 'resistance', `a défaussé ${plan.copies} cartes via la Résistance`, { mode, coins: plan.coins });
+  res.json({ mode, copies: plan.copies, coins: plan.coins, remaining: plan.remaining, protectedCount: plan.protectedCount });
 });

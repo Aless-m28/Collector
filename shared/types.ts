@@ -160,6 +160,9 @@ export interface Booster {
   active: boolean;
   limitedUntil: string | null;
   packCount: number;
+  /** Daily free opens for this booster, 0 when it is paid only. */
+  freePerDay?: number;
+  freeAvailable?: boolean;
   featuredWork?: { slug: string; name: string } | null;
 }
 
@@ -175,6 +178,7 @@ export interface PackOpening {
   booster: { slug: string; name: string; art: string };
   cards: PackCardResult[];
   pity: { counter: number; threshold: number };
+  free?: boolean;
   xpGained: number;
   leveledUp: boolean;
   newLevel?: number;
@@ -234,7 +238,8 @@ export interface Mission {
   code: string;
   title: string;
   description: string;
-  scope: 'daily' | 'weekly';
+  scope: 'daily' | 'weekly' | 'monthly';
+  difficulty: number;
   target: number;
   progress: number;
   rewardCoins: number;

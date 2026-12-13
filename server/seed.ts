@@ -19,6 +19,8 @@ interface BoosterDef {
   featuredSlug?: string;
   eventSlug?: string;
   sort: number;
+  /** Opens offered without cost, once per day, when above 0. */
+  freePerDay?: number;
 }
 
 const BASE_ODDS: Record<string, number> = {
@@ -42,6 +44,7 @@ const EVENT_ODDS: Record<string, number> = {
 };
 
 const BOOSTERS: BoosterDef[] = [
+  { slug: 'sceau-aube', name: "Sceau de l'Aube", category: 'free', description: "Le cadeau du jour : cinq cartes offertes, sans dépenser un seul coin. Un sceau par jour, à l'aube.", priceCoins: 0, priceGems: 0, cardsPerPack: 5, odds: BASE_ODDS, art: 'multiverse', sort: 0, freePerDay: 1 },
   { slug: 'anime-sceau', name: 'Sceau Anime', category: 'anime', description: "L'essence des grands anime, scellée dans cinq cartes. Une porte vers les mondes animés.", priceCoins: 450, priceGems: 12, cardsPerPack: 5, odds: BASE_ODDS, art: 'anime', sort: 1 },
   { slug: 'manga-encre', name: 'Encre & Légende', category: 'manga', description: 'Le trait noir et l’or du manga. Chaque page cache une relique.', priceCoins: 420, priceGems: 12, cardsPerPack: 5, odds: BASE_ODDS, art: 'manga', sort: 2 },
   { slug: 'nexus-gaming', name: 'Nexus Gaming', category: 'gaming', description: 'Des mondes jouables aux réalités infinies. Le pack des univers vidéoludiques.', priceCoins: 480, priceGems: 12, cardsPerPack: 5, odds: BASE_ODDS, art: 'gaming', sort: 3 },
@@ -54,23 +57,36 @@ const BOOSTERS: BoosterDef[] = [
 ];
 
 const MISSIONS: {
-  code: string; title: string; description: string; scope: 'daily' | 'weekly'; metric: string;
-  target: number; coins: number; gems: number; xp: number; sort: number;
+  code: string; title: string; description: string; scope: 'daily' | 'weekly' | 'monthly'; metric: string;
+  target: number; coins: number; gems: number; xp: number; difficulty: number; sort: number;
 }[] = [
-  { code: 'd_login', title: 'Rituel quotidien', description: 'Récupérer la récompense journalière.', scope: 'daily', metric: 'daily_claim', target: 1, coins: 120, gems: 0, xp: 20, sort: 1 },
-  { code: 'd_packs', title: 'Trois sceaux', description: 'Ouvrir 3 boosters.', scope: 'daily', metric: 'open_pack', target: 3, coins: 180, gems: 0, xp: 30, sort: 2 },
-  { code: 'd_epic', title: 'Éclat rare', description: 'Obtenir une carte Epic ou supérieure.', scope: 'daily', metric: 'epic_pull', target: 1, coins: 150, gems: 5, xp: 35, sort: 3 },
-  { code: 'd_buy', title: 'Marché vivant', description: 'Acheter une carte sur le marché.', scope: 'daily', metric: 'market_buy', target: 1, coins: 220, gems: 0, xp: 30, sort: 4 },
-  { code: 'd_list', title: 'Offre au monde', description: 'Mettre une carte en vente.', scope: 'daily', metric: 'market_list', target: 1, coins: 120, gems: 2, xp: 20, sort: 5 },
-  { code: 'd_explore', title: 'Explorateur', description: 'Consulter 5 fiches d’œuvres différentes.', scope: 'daily', metric: 'explore_work', target: 5, coins: 140, gems: 0, xp: 25, sort: 6 },
-  { code: 'd_fav', title: 'Coup de cœur', description: 'Ajouter 3 cartes aux favoris.', scope: 'daily', metric: 'favorite', target: 3, coins: 100, gems: 0, xp: 15, sort: 7 },
-  { code: 'd_event', title: 'Voix de l’événement', description: 'Ouvrir un booster d’événement.', scope: 'daily', metric: 'event_pack', target: 1, coins: 160, gems: 2, xp: 25, sort: 8 },
-  { code: 'w_packs', title: 'Ouverture hebdo', description: 'Ouvrir 20 boosters cette semaine.', scope: 'weekly', metric: 'open_pack', target: 20, coins: 900, gems: 15, xp: 180, sort: 9 },
-  { code: 'w_new', title: 'Nouvelles pièces', description: 'Obtenir 10 nouvelles cartes uniques.', scope: 'weekly', metric: 'new_card', target: 10, coins: 700, gems: 10, xp: 140, sort: 10 },
-  { code: 'w_sell', title: 'Courtier', description: 'Vendre 3 cartes sur le marché.', scope: 'weekly', metric: 'market_sell', target: 3, coins: 800, gems: 12, xp: 150, sort: 11 },
-  { code: 'w_epic', title: 'Chasse aux éclats', description: 'Obtenir 5 cartes Epic ou supérieures.', scope: 'weekly', metric: 'epic_pull', target: 5, coins: 600, gems: 8, xp: 120, sort: 12 },
-  { code: 'w_trade', title: 'Échange de mondes', description: 'Conclure un échange entre joueurs.', scope: 'weekly', metric: 'trade', target: 1, coins: 500, gems: 8, xp: 100, sort: 13 },
-  { code: 'w_complete', title: 'Univers complet', description: 'Compléter une collection cette semaine.', scope: 'weekly', metric: 'complete_work', target: 1, coins: 1200, gems: 25, xp: 250, sort: 14 },
+  // Quotidiennes : faciles, récompenses modestes.
+  { code: 'd_login', title: 'Rituel quotidien', description: 'Récupérer la récompense journalière.', scope: 'daily', metric: 'daily_claim', target: 1, coins: 120, gems: 0, xp: 20, difficulty: 1, sort: 1 },
+  { code: 'd_packs', title: 'Trois sceaux', description: 'Ouvrir 3 boosters.', scope: 'daily', metric: 'open_pack', target: 3, coins: 180, gems: 0, xp: 30, difficulty: 2, sort: 2 },
+  { code: 'd_free', title: 'Sceau de l’aube', description: 'Ouvrir le booster gratuit du jour.', scope: 'daily', metric: 'free_pack', target: 1, coins: 80, gems: 0, xp: 15, difficulty: 1, sort: 3 },
+  { code: 'd_epic', title: 'Éclat rare', description: 'Obtenir une carte Epic ou supérieure.', scope: 'daily', metric: 'epic_pull', target: 1, coins: 150, gems: 5, xp: 35, difficulty: 2, sort: 4 },
+  { code: 'd_buy', title: 'Marché vivant', description: 'Acheter une carte sur le marché.', scope: 'daily', metric: 'market_buy', target: 1, coins: 220, gems: 0, xp: 30, difficulty: 2, sort: 5 },
+  { code: 'd_list', title: 'Offre au monde', description: 'Mettre une carte en vente.', scope: 'daily', metric: 'market_list', target: 1, coins: 120, gems: 2, xp: 20, difficulty: 1, sort: 6 },
+  { code: 'd_explore', title: 'Explorateur', description: 'Consulter 5 fiches d’œuvres différentes.', scope: 'daily', metric: 'explore_work', target: 5, coins: 140, gems: 0, xp: 25, difficulty: 2, sort: 7 },
+  { code: 'd_fav', title: 'Coup de cœur', description: 'Ajouter 3 cartes aux favoris.', scope: 'daily', metric: 'favorite', target: 3, coins: 100, gems: 0, xp: 15, difficulty: 1, sort: 8 },
+  { code: 'd_event', title: 'Voix de l’événement', description: 'Ouvrir un booster d’événement.', scope: 'daily', metric: 'event_pack', target: 1, coins: 160, gems: 2, xp: 25, difficulty: 2, sort: 9 },
+  // Hebdomadaires : plus longues, récompenses plus fortes.
+  { code: 'w_packs', title: 'Ouverture hebdo', description: 'Ouvrir 20 boosters cette semaine.', scope: 'weekly', metric: 'open_pack', target: 20, coins: 900, gems: 15, xp: 180, difficulty: 3, sort: 10 },
+  { code: 'w_new', title: 'Nouvelles pièces', description: 'Obtenir 10 nouvelles cartes uniques.', scope: 'weekly', metric: 'new_card', target: 10, coins: 700, gems: 10, xp: 140, difficulty: 2, sort: 11 },
+  { code: 'w_sell', title: 'Courtier', description: 'Vendre 3 cartes sur le marché.', scope: 'weekly', metric: 'market_sell', target: 3, coins: 800, gems: 12, xp: 150, difficulty: 3, sort: 12 },
+  { code: 'w_epic', title: 'Chasse aux éclats', description: 'Obtenir 5 cartes Epic ou supérieures.', scope: 'weekly', metric: 'epic_pull', target: 5, coins: 600, gems: 8, xp: 120, difficulty: 2, sort: 13 },
+  { code: 'w_trade', title: 'Échange de mondes', description: 'Conclure un échange entre joueurs.', scope: 'weekly', metric: 'trade', target: 1, coins: 500, gems: 8, xp: 100, difficulty: 2, sort: 14 },
+  { code: 'w_complete', title: 'Univers complet', description: 'Compléter une collection cette semaine.', scope: 'weekly', metric: 'complete_work', target: 1, coins: 1200, gems: 25, xp: 250, difficulty: 4, sort: 15 },
+  { code: 'w_purge', title: 'Purge hebdomadaire', description: 'Défausser 40 cartes via la Résistance.', scope: 'weekly', metric: 'purge_cards', target: 40, coins: 700, gems: 10, xp: 140, difficulty: 2, sort: 16 },
+  { code: 'w_free', title: 'Aube régulière', description: 'Ouvrir 5 sceaux gratuits cette semaine.', scope: 'weekly', metric: 'free_pack', target: 5, coins: 500, gems: 8, xp: 100, difficulty: 2, sort: 17 },
+  // Mensuelles : les plus dures, les meilleures récompenses.
+  { code: 'm_free', title: 'Enfant de l’aube', description: 'Ouvrir 20 sceaux gratuits ce mois.', scope: 'monthly', metric: 'free_pack', target: 20, coins: 3000, gems: 40, xp: 600, difficulty: 2, sort: 18 },
+  { code: 'm_packs', title: 'Moisson de sceaux', description: 'Ouvrir 80 boosters ce mois.', scope: 'monthly', metric: 'open_pack', target: 80, coins: 6500, gems: 90, xp: 1400, difficulty: 4, sort: 19 },
+  { code: 'm_unique', title: 'Cent nouvelles lames', description: 'Obtenir 60 nouvelles cartes uniques ce mois.', scope: 'monthly', metric: 'new_card', target: 60, coins: 5200, gems: 70, xp: 1100, difficulty: 4, sort: 20 },
+  { code: 'm_epic', title: 'Chasse aux éclats', description: 'Obtenir 30 cartes Epic ou supérieures ce mois.', scope: 'monthly', metric: 'epic_pull', target: 30, coins: 4500, gems: 60, xp: 950, difficulty: 3, sort: 21 },
+  { code: 'm_complete', title: 'Cartographe du mois', description: 'Compléter 3 collections ce mois.', scope: 'monthly', metric: 'complete_work', target: 3, coins: 8000, gems: 120, xp: 1800, difficulty: 4, sort: 22 },
+  { code: 'm_sell', title: 'Le grand marché', description: 'Vendre 15 cartes sur le marché ce mois.', scope: 'monthly', metric: 'market_sell', target: 15, coins: 5200, gems: 65, xp: 1000, difficulty: 3, sort: 23 },
+  { code: 'm_purge', title: 'La Résistance', description: 'Défausser 150 cartes ce mois.', scope: 'monthly', metric: 'purge_cards', target: 150, coins: 4800, gems: 70, xp: 1000, difficulty: 3, sort: 24 },
 ];
 
 const ACHIEVEMENTS: {
@@ -109,6 +125,19 @@ const ACHIEVEMENTS: {
   { code: 'streak_30', title: 'Dévotion', description: 'Atteindre une série de 30 jours.', metric: 'daily_streak', target: 30, coins: 3000, gems: 40, xp: 500, rarity: 'mythic', sort: 30 },
   { code: 'bids_10', title: 'Enchérisseur', description: 'Placer 10 enchères.', metric: 'bids_placed', target: 10, coins: 500, gems: 6, xp: 100, sort: 31 },
   { code: 'offers_10', title: 'Fin négociateur', description: 'Proposer 10 offres.', metric: 'offers_made', target: 10, coins: 500, gems: 6, xp: 100, sort: 32 },
+  { code: 'free_1', title: 'Cadeau du jour', description: 'Ouvrir ton premier sceau gratuit.', metric: 'free_packs', target: 1, coins: 120, gems: 1, xp: 25, sort: 33 },
+  { code: 'free_7', title: 'Aube fidèle', description: 'Ouvrir 7 sceaux gratuits.', metric: 'free_packs', target: 7, coins: 600, gems: 8, xp: 120, rarity: 'rare', sort: 34 },
+  { code: 'free_30', title: 'Enfant du soleil', description: 'Ouvrir 30 sceaux gratuits.', metric: 'free_packs', target: 30, coins: 3000, gems: 35, xp: 400, rarity: 'epic', sort: 35 },
+  { code: 'resist_1', title: 'Première purge', description: 'Défausser 20 cartes via la Résistance.', metric: 'cards_purged', target: 20, coins: 400, gems: 4, xp: 80, sort: 36 },
+  { code: 'resist_100', title: 'La Résistance', description: 'Défausser 100 cartes via la Résistance.', metric: 'cards_purged', target: 100, coins: 1200, gems: 14, xp: 200, rarity: 'rare', sort: 37 },
+  { code: 'resist_1000', title: 'Cendre et or', description: 'Défausser 1 000 cartes via la Résistance.', metric: 'cards_purged', target: 1000, coins: 6000, gems: 60, xp: 800, rarity: 'legendary', sort: 38 },
+  { code: 'legendary_10', title: 'Or vivant', description: 'Posséder 10 cartes Légendaire ou supérieures.', metric: 'legendary_count', target: 10, coins: 1500, gems: 18, xp: 250, rarity: 'legendary', sort: 39 },
+  { code: 'legendary_50', title: 'Collection d’or', description: 'Posséder 50 cartes Légendaire ou supérieures.', metric: 'legendary_count', target: 50, coins: 6000, gems: 70, xp: 900, rarity: 'mythic', sort: 40 },
+  { code: 'missions_1', title: 'Premier contrat', description: 'Réclamer ta première mission.', metric: 'missions_claimed', target: 1, coins: 100, gems: 1, xp: 20, sort: 41 },
+  { code: 'missions_50', title: 'Chasseur de quêtes', description: 'Réclamer 50 missions.', metric: 'missions_claimed', target: 50, coins: 1500, gems: 18, xp: 300, rarity: 'epic', sort: 42 },
+  { code: 'missions_250', title: 'Légende des quêtes', description: 'Réclamer 250 missions.', metric: 'missions_claimed', target: 250, coins: 8000, gems: 90, xp: 1200, rarity: 'divine', sort: 43 },
+  { code: 'monthly_1', title: 'Cycle lunaire', description: 'Accomplir une quête mensuelle.', metric: 'monthly_claimed', target: 1, coins: 1000, gems: 12, xp: 200, rarity: 'epic', sort: 44 },
+  { code: 'monthly_6', title: 'Maître des cycles', description: 'Accomplir 6 quêtes mensuelles.', metric: 'monthly_claimed', target: 6, coins: 3000, gems: 35, xp: 500, rarity: 'legendary', sort: 45 },
 ];
 
 const DEMO_USERS = [
@@ -220,6 +249,80 @@ function insertSeedWork(work: (typeof SEED_WORKS)[number], workSlug: string, cre
   return cardCount;
 }
 
+function insertBooster(booster: BoosterDef, featuredId: number | null, eventId: number | null): void {
+  run(
+    `INSERT INTO boosters (slug, name, category, description, price_coins, price_gems, cards_per_pack,
+      odds_json, art, active, limited_until, featured_work_id, event_id, sort_order, free_per_day)
+     VALUES (?,?,?,?,?,?,?,?,?,1,?,?,?,?,?)`,
+    booster.slug, booster.name, booster.category, booster.description, booster.priceCoins, booster.priceGems,
+    booster.cardsPerPack, JSON.stringify(booster.odds), booster.art,
+    eventId ? new Date(Date.now() + 14 * 86400000).toISOString() : null,
+    featuredId, eventId, booster.sort, booster.freePerDay ?? 0,
+  );
+}
+
+/**
+ * Keep missions, achievements and boosters in step with the code, also on a database created earlier.
+ * Existing rows are updated by code, missing rows are added. Player progress is kept.
+ */
+export function syncProgression(): void {
+  initSchema();
+  tx(() => {
+    for (const mission of MISSIONS) {
+      const existing = get<{ id: number }>('SELECT id FROM missions WHERE code = ?', mission.code);
+      if (existing) {
+        run(
+          `UPDATE missions SET title = ?, description = ?, scope = ?, metric = ?, target = ?, reward_coins = ?,
+            reward_gems = ?, reward_xp = ?, difficulty = ?, active = 1, sort_order = ? WHERE id = ?`,
+          mission.title, mission.description, mission.scope, mission.metric, mission.target,
+          mission.coins, mission.gems, mission.xp, mission.difficulty, mission.sort, existing.id,
+        );
+      } else {
+        run(
+          `INSERT INTO missions (code, title, description, scope, metric, target, reward_coins, reward_gems, reward_xp, difficulty, active, sort_order)
+           VALUES (?,?,?,?,?,?,?,?,?,?,1,?)`,
+          mission.code, mission.title, mission.description, mission.scope, mission.metric, mission.target,
+          mission.coins, mission.gems, mission.xp, mission.difficulty, mission.sort,
+        );
+      }
+    }
+    for (const achievement of ACHIEVEMENTS) {
+      const existing = get<{ id: number }>('SELECT id FROM achievements WHERE code = ?', achievement.code);
+      if (existing) {
+        run(
+          `UPDATE achievements SET title = ?, description = ?, metric = ?, target = ?, reward_coins = ?,
+            reward_gems = ?, reward_xp = ?, hidden = ?, rarity = ?, sort_order = ? WHERE id = ?`,
+          achievement.title, achievement.description, achievement.metric, achievement.target,
+          achievement.coins, achievement.gems, achievement.xp, achievement.hidden ?? 0,
+          achievement.rarity ?? 'rare', achievement.sort, existing.id,
+        );
+      } else {
+        run(
+          `INSERT INTO achievements (code, title, description, metric, target, reward_coins, reward_gems, reward_xp, hidden, rarity, sort_order)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+          achievement.code, achievement.title, achievement.description, achievement.metric, achievement.target,
+          achievement.coins, achievement.gems, achievement.xp, achievement.hidden ?? 0,
+          achievement.rarity ?? 'rare', achievement.sort,
+        );
+      }
+    }
+    for (const booster of BOOSTERS) {
+      const existing = get<{ id: number }>('SELECT id FROM boosters WHERE slug = ?', booster.slug);
+      if (existing) {
+        run('UPDATE boosters SET free_per_day = ? WHERE id = ?', booster.freePerDay ?? 0, existing.id);
+        continue;
+      }
+      const eventId = booster.eventSlug
+        ? get<{ id: number }>('SELECT id FROM events WHERE slug = ?', booster.eventSlug)?.id ?? null
+        : null;
+      const featuredId = booster.featuredSlug
+        ? get<{ id: number }>('SELECT id FROM works WHERE slug = ?', booster.featuredSlug)?.id ?? null
+        : null;
+      insertBooster(booster, featuredId, eventId);
+    }
+  });
+}
+
 /** Add catalogue entries that do not exist yet, without touching accounts or collections. */
 export function syncCatalog(): { worksAdded: number; cardsAdded: number } {
   initSchema();
@@ -246,7 +349,7 @@ export function seedDatabase(force = false): void {
     for (const table of [
       'event_progress', 'work_completions', 'work_views', 'watchlist', 'bids', 'offers', 'market_listings',
       'price_history', 'transactions', 'trades', 'offers', 'mission_refs', 'user_missions', 'user_achievements',
-      'notifications', 'activity', 'friends', 'sessions', 'booster_opens', 'pity', 'user_cards',
+      'free_claims', 'resistance_purges', 'notifications', 'activity', 'friends', 'sessions', 'booster_opens', 'pity', 'user_cards',
       'serial_counters', 'cards', 'characters', 'works', 'boosters', 'events', 'missions', 'achievements',
       'ledger', 'users',
     ]) {
@@ -333,24 +436,16 @@ export function seedDatabase(force = false): void {
     // ---- Boosters ----
     for (const booster of BOOSTERS) {
       const featured = booster.slug === 'anime-sceau' ? anime[0]?.id : booster.slug === 'nexus-gaming' ? games[0]?.id : null;
-      run(
-        `INSERT INTO boosters (slug, name, category, description, price_coins, price_gems, cards_per_pack,
-          odds_json, art, active, limited_until, featured_work_id, event_id, sort_order)
-         VALUES (?,?,?,?,?,?,?,?,?,1,?,?,?,?)`,
-        booster.slug, booster.name, booster.category, booster.description, booster.priceCoins, booster.priceGems,
-        booster.cardsPerPack, JSON.stringify(booster.odds), booster.art,
-        booster.eventSlug ? new Date(Date.now() + 14 * 86400000).toISOString() : null,
-        featured ?? null, booster.eventSlug ? eventIds[booster.eventSlug] : null, booster.sort,
-      );
+      insertBooster(booster, featured ?? null, booster.eventSlug ? eventIds[booster.eventSlug] : null);
     }
 
     // ---- Missions ----
     for (const mission of MISSIONS) {
       run(
-        `INSERT INTO missions (code, title, description, scope, metric, target, reward_coins, reward_gems, reward_xp, active, sort_order)
-         VALUES (?,?,?,?,?,?,?,?,?,1,?)`,
+        `INSERT INTO missions (code, title, description, scope, metric, target, reward_coins, reward_gems, reward_xp, difficulty, active, sort_order)
+         VALUES (?,?,?,?,?,?,?,?,?,?,1,?)`,
         mission.code, mission.title, mission.description, mission.scope, mission.metric, mission.target,
-        mission.coins, mission.gems, mission.xp, mission.sort,
+        mission.coins, mission.gems, mission.xp, mission.difficulty, mission.sort,
       );
     }
 

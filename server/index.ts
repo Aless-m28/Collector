@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { attachUser, rateLimit } from './auth';
-import { seedDatabase, syncCatalog } from './seed';
+import { seedDatabase, syncCatalog, syncProgression } from './seed';
 import { authRouter } from './routes/auth';
 import { catalogRouter } from './routes/catalog';
 import { collectionRouter } from './routes/collection';
@@ -27,6 +27,12 @@ try {
   }
 } catch (error) {
   console.error("[collector] synchronisation du catalogue impossible ; la base existante est conservée.", error);
+}
+try {
+  // Adds the daily free booster, the monthly quests and the new achievements on older databases.
+  syncProgression();
+} catch (error) {
+  console.error("[collector] mise à jour des quêtes et succès impossible ; la base existante est conservée.", error);
 }
 
 const COMPRESSIBLE = /^(?:text\/|application\/(?:json|javascript|xml|manifest\+json|ld\+json)|image\/svg\+xml)/i;
