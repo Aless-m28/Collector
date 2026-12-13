@@ -26,8 +26,7 @@ const FULL_NAV: { group: string; items: NavEntry[] }[] = [
   {
     group: 'Le marché',
     items: [
-      { to: '/shop', label: 'Boutique', icon: 'shop' },
-      { to: '/open/multivers-eclate', label: 'Ouvrir un booster', icon: 'pack' },
+      { to: '/boosters', label: 'Boosters', icon: 'pack' },
       { to: '/market', label: 'Marketplace', icon: 'market' },
     ],
   },
@@ -47,8 +46,7 @@ const STATIC_NAV: { group: string; items: NavEntry[] }[] = [
   {
     group: "L'atelier",
     items: [
-      { to: '/shop', label: 'Boutique', icon: 'shop', end: true },
-      { to: '/open/multivers-eclate', label: 'Ouvrir un booster', icon: 'pack' },
+      { to: '/boosters', label: 'Boosters', icon: 'pack', end: true },
       { to: '/market', label: 'Marketplace', icon: 'market' },
       { to: '/collection', label: 'Collection', icon: 'cards' },
       { to: '/inventory', label: 'Inventaire', icon: 'grid' },
@@ -84,16 +82,15 @@ export function Layout() {
   // The bottom bar keeps the main loop. Every other page lives in the "Plus" tab.
   const mobileItems = STATIC_DEMO
     ? [
-        { to: '/shop', icon: 'shop', label: 'Boutique', end: true },
-        { to: '/open/multivers-eclate', icon: 'pack', label: 'Booster' },
+        { to: '/boosters', icon: 'pack', label: 'Boosters', end: true },
         { to: '/collection', icon: 'cards', label: 'Collection' },
         { to: '/market', icon: 'market', label: 'Marché' },
       ]
     : [
         { to: '/', icon: 'home', label: 'Accueil', end: true },
-        { to: '/shop', icon: 'shop', label: 'Boutique' },
-        { to: '/collection', icon: 'cards', label: 'Collection' },
-        { to: '/market', icon: 'market', label: 'Marché' },
+        { to: '/boosters', icon: 'pack', label: 'Boosters' },
+        { to: '/missions', icon: 'target', label: 'Missions' },
+        { to: '/achievements', icon: 'star', label: 'Succès' },
       ];
   const primaryPaths = mobileItems.map((item) => item.to);
   const moreActive = moreOpen || !primaryPaths.some((path) => (

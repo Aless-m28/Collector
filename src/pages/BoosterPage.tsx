@@ -99,7 +99,7 @@ export default function BoosterPage() {
       <Empty
         title="Ce sceau n'existe pas"
         text="Il a peut-être été retiré de la boutique. Explore les autres boosters disponibles."
-        action={<Link to="/shop" className="btn btn-gold">Retour à la boutique</Link>}
+        action={<Link to="/boosters" className="btn btn-gold">Retour aux boosters</Link>}
         emblem="✦"
       />
     );
@@ -122,7 +122,7 @@ export default function BoosterPage() {
   return (
     <div>
       <div className="row-between wrap" style={{ marginBottom: 12 }}>
-        <Link to="/shop" className="btn btn-sm btn-ghost"><Icon name="arrowLeft" size={14} /> Boutique</Link>
+        <Link to="/boosters" className="btn btn-sm btn-ghost"><Icon name="arrowLeft" size={14} /> Boosters</Link>
         <span className="eyebrow">{booster.category} · {booster.cardsPerPack} cartes</span>
       </div>
 

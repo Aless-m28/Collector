@@ -154,6 +154,7 @@ function StaticRoutes() {
       <Route element={<Protected />}>
         <Route path="/" element={<Navigate to="/shop" replace />} />
         <Route path="/shop" element={<Page><ShopPage /></Page>} />
+        <Route path="/boosters" element={<Page><ShopPage /></Page>} />
         <Route path="/open/:slug" element={<Page label="Préparation du sceau"><BoosterPage /></Page>} />
         <Route path="/market" element={<Page><MarketPage /></Page>} />
         <Route path="/collection" element={<Page><CollectionPage /></Page>} />
@@ -176,6 +177,7 @@ function ServerRoutes() {
       <Route element={<Protected />}>
         <Route path="/" element={<Page><DashboardPage /></Page>} />
         <Route path="/shop" element={<Page><ShopPage /></Page>} />
+        <Route path="/boosters" element={<Page><ShopPage /></Page>} />
         <Route path="/open/:slug" element={<Page label="Préparation du sceau"><BoosterPage /></Page>} />
         <Route path="/catalog" element={<Page><EncyclopediaPage /></Page>} />
         <Route path="/catalog/:category" element={<Page><EncyclopediaPage /></Page>} />

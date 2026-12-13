@@ -17,7 +17,7 @@ export default function ShopPage() {
   const { user } = useApp();
   const { data, loading, error, reload } = useApi<Booster[]>('/boosters');
   const [category, setCategory] = useState('all');
-  useDocumentTitle('Boutique');
+  useDocumentTitle('Boosters');
 
   const categories = useMemo(() => {
     const set = new Set((data ?? []).map((booster) => booster.category));
@@ -31,12 +31,13 @@ export default function ShopPage() {
     <div>
       <div className="page-head row-between wrap">
         <div>
-          <div className="eyebrow">Sceaux scellés</div>
-          <h1 className="page-title">La <em>Boutique</em></h1>
+          <div className="eyebrow">Tous les sceaux</div>
+          <h1 className="page-title">Les <em>Boosters</em></h1>
           <p className="page-sub">
+            Tous les boosters au même endroit, le sceau gratuit en premier.
             {STATIC_DEMO
-              ? 'Mode solo : chaque booster est tiré dans ton navigateur et ta collection est sauvegardée localement.'
-              : 'Chaque booster est tiré côté serveur. Les probabilités sont affichées, la chance est réelle, et les séries limitées disparaissent quand elles sont épuisées.'}
+              ? ' Chaque booster est tiré dans ton navigateur et ta collection est sauvegardée localement.'
+              : ' Chaque booster est tiré côté serveur. Les probabilités sont affichées, la chance est réelle, et les séries limitées disparaissent quand elles sont épuisées.'}
           </p>
         </div>
         <div className="row" style={{ gap: 8 }}>
@@ -69,7 +70,7 @@ export default function ShopPage() {
             <span className="tag" style={{ color: 'var(--gold-soft)', borderColor: 'rgba(212,175,55,.4)' }}>
               {freeBooster.freeAvailable === false
                 ? `Disponible dans ${Math.max(1, Math.ceil(((freeBooster.freeNextAt ? new Date(freeBooster.freeNextAt).getTime() : Date.now()) - Date.now()) / 60000))} min`
-                : 'Gratuit · disponible'}
+                : 'Gratuit · ouvrir maintenant'}
             </span>
           </div>
         </Link>
@@ -108,7 +109,7 @@ export default function ShopPage() {
               <div className="booster-price" style={{ marginTop: 14 }}>
                 <div className="row" style={{ gap: 10 }}>
                   {(booster.freePerDay ?? 0) > 0 ? (
-                    <span className="price-pill"><Icon name="sparkle" size={12} style={{ color: 'var(--gold)' }} />Gratuit · 1/{booster.freeCooldownMin ?? 10} min</span>
+                    <span className="price-pill"><Icon name="sparkle" size={12} style={{ color: 'var(--gold)' }} />Gratuit · toutes les {booster.freeCooldownMin ?? 10} min</span>
                   ) : (
                     <>
                       {booster.priceCoins > 0 && <span className="price-pill"><span className="coin">◈</span>{booster.priceCoins.toLocaleString('fr-FR')}</span>}
@@ -116,7 +117,9 @@ export default function ShopPage() {
                     </>
                   )}
                 </div>
-                <Link to={`/open/${booster.slug}`} className="btn btn-sm btn-gold">Ouvrir</Link>
+                <Link to={`/open/${booster.slug}`} className="btn btn-sm btn-gold">
+                  {(booster.freePerDay ?? 0) > 0 ? 'Ouvrir gratuitement' : 'Ouvrir'}
+                </Link>
               </div>
             </div>
           </div>
