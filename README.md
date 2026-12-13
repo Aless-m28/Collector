@@ -181,6 +181,8 @@ Les autres collectionneurs de démonstration (`Orion`, `Nyx`, `Kitsune`, `Sable`
 - Interface sombre premium avec accents or/violet/bleu, typographies Cormorant Garamond + Space Grotesk + JetBrains Mono.
 - Navigation PC (barre latérale) et mobile (barre inférieure), pages responsive.
 - Cartes holographiques, transitions, halos, particules, animations de récompense.
+- Bande originale synthétisée en WebAudio (nappes, basse, cloches) : aucune ambiance téléchargée, l’intensité suit l’écran (accueil, boosters, révélations).
+- Cinématique d’introduction au premier passage, cartes-titres plein écran pour les révélations Mythic et plus, transitions de page et fond animé.
 - Illustrations procédurales uniques pour chaque carte et chaque personnage.
 
 ## Architecture

@@ -4,6 +4,7 @@ import { AppProvider, useApp } from './store';
 import { STATIC_DEMO } from './lib/staticData';
 import { Layout } from './components/Layout';
 import { Crest, Empty, Icon } from './components/ui';
+import { IntroCinematic } from './components/Cinematic';
 import AuthPage from './pages/AuthPage';
 import DashboardPage from './pages/DashboardPage';
 import ShopPage from './pages/ShopPage';
@@ -33,10 +34,28 @@ function Splash() {
     return () => window.clearTimeout(timer);
   }, []);
   return (
-    <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', gap: 18 }}>
-      <div style={{ textAlign: 'center', maxWidth: 380, padding: 24 }}>
-        <div style={{ display: 'flex', justifyContent: 'center', animation: 'cardAura 3s ease-in-out infinite' }}><Crest size={56} /></div>
-        <div className="brand-name" style={{ marginTop: 12 }}>COLLECTOR</div>
+    <div className="splash">
+      <div className="splash-aurora" aria-hidden="true" />
+      <div className="splash-dust" aria-hidden="true">
+        {Array.from({ length: 16 }, (_, index) => (
+          <span
+            key={index}
+            style={{
+              left: `${(index * 29) % 100}%`,
+              bottom: `${(index * 17) % 55}%`,
+              animationDelay: `${(index % 7) * 0.8}s`,
+              animationDuration: `${8 + (index % 5) * 2}s`,
+            }}
+          />
+        ))}
+      </div>
+      <div style={{ textAlign: 'center', maxWidth: 380, padding: 24, position: 'relative', zIndex: 2 }}>
+        <div className="splash-core">
+          <span className="splash-ring" />
+          <span className="splash-ring late" />
+          <Crest size={56} />
+        </div>
+        <div className="brand-name splash-title" style={{ marginTop: 12 }}>COLLECTOR</div>
         <div className="brand-sub">{STATIC_DEMO ? 'Le catalogue se charge' : 'Le multivers se charge'}</div>
         <div className="spinner" style={{ margin: '20px auto 0' }} />
         {slow && (
@@ -169,6 +188,11 @@ function ServerRoutes() {
   );
 }
 
+function GlobalCinematics() {
+  const { introOpen, closeIntro } = useApp();
+  return <IntroCinematic open={introOpen} onDone={closeIntro} />;
+}
+
 export default function App() {
   return (
     <Router>
@@ -177,6 +201,7 @@ export default function App() {
         <ScrollToTop />
         {STATIC_DEMO ? <StaticRoutes /> : <ServerRoutes />}
         <Toasts />
+        <GlobalCinematics />
       </AppProvider>
     </Router>
   );

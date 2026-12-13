@@ -3,6 +3,7 @@ import type { Notification, User } from '@shared/types';
 import { ApiError, api } from './lib/api';
 import { DEMO_USER, STATIC_DEMO } from './lib/staticData';
 import { sound } from './lib/audio';
+import { music, type MusicMood } from './lib/music';
 
 export interface MeUser extends User {
   settings?: { reducedMotion?: boolean; sound?: boolean; compact?: boolean };
@@ -31,6 +32,13 @@ interface AppContextValue {
   soundEnabled: boolean;
   toggleSound: () => void;
   play: (name: Parameters<typeof sound.play>[0]) => void;
+  musicEnabled: boolean;
+  toggleMusic: () => void;
+  musicMood: MusicMood;
+  setMusicMood: (mood: MusicMood) => void;
+  introOpen: boolean;
+  openIntro: () => void;
+  closeIntro: () => void;
   searchOpen: boolean;
   setSearchOpen: (open: boolean) => void;
   authOpen: boolean;
@@ -55,12 +63,31 @@ function storeSoundPreference(enabled: boolean): void {
   }
 }
 
+function readMusicPreference(): boolean {
+  try {
+    return localStorage.getItem('collector_music') !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+function storeMusicPreference(enabled: boolean): void {
+  try {
+    localStorage.setItem('collector_music', enabled ? 'on' : 'off');
+  } catch {
+    /* storage can be blocked in private mode */
+  }
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<MeUser | null>(STATIC_DEMO ? DEMO_USER : null);
   const [loading, setLoading] = useState(!STATIC_DEMO);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [soundEnabled, setSoundEnabled] = useState(readSoundPreference);
+  const [musicEnabled, setMusicEnabled] = useState(readMusicPreference);
+  const [musicMood, setMusicMood] = useState<MusicMood>('menu');
+  const [introOpen, setIntroOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const toastId = useRef(0);
@@ -139,6 +166,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     storeSoundPreference(soundEnabled);
   }, [soundEnabled]);
 
+  // Music needs a gesture before the browser lets it play. The first tap or key starts it.
+  useEffect(() => {
+    music.setEnabled(musicEnabled);
+    storeMusicPreference(musicEnabled);
+    if (!musicEnabled) return;
+    const begin = () => music.start();
+    window.addEventListener('pointerdown', begin, { once: true });
+    window.addEventListener('keydown', begin, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', begin);
+      window.removeEventListener('keydown', begin);
+    };
+  }, [musicEnabled]);
+
+  useEffect(() => {
+    music.setMood(musicMood);
+  }, [musicMood]);
+
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem('collector_intro_seen')) {
+        localStorage.setItem('collector_intro_seen', '1');
+        setIntroOpen(true);
+      }
+    } catch {
+      /* storage can be blocked in private mode */
+    }
+  }, []);
+
   const logout = useCallback(async () => {
     if (STATIC_DEMO) {
       setUser(DEMO_USER);
@@ -164,6 +220,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const toggleMusic = useCallback(() => {
+    setMusicEnabled((value) => {
+      const next = !value;
+      if (next) music.start();
+      else music.stop();
+      return next;
+    });
+  }, []);
+
+  const openIntro = useCallback(() => setIntroOpen(true), []);
+  const closeIntro = useCallback(() => setIntroOpen(false), []);
+
   const unread = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
 
   const value: AppContextValue = {
@@ -182,6 +250,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     soundEnabled,
     toggleSound,
     play,
+    musicEnabled,
+    toggleMusic,
+    musicMood,
+    setMusicMood,
+    introOpen,
+    openIntro,
+    closeIntro,
     searchOpen,
     setSearchOpen,
     authOpen,

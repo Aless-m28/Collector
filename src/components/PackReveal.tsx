@@ -10,6 +10,7 @@ import { formatNumber } from '@shared/config';
 import { cardArtSvg } from '../lib/art';
 import { ArtImage } from './ArtImage';
 import { shouldUseStaticVisuals } from '../lib/webgl';
+import { RarityCinematic } from './Cinematic';
 
 type Phase = 'card' | 'summary';
 
@@ -23,13 +24,14 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
   onAgain: () => void;
   busy: boolean;
 }) {
-  const { play } = useApp();
+  const { play, user, setMusicMood } = useApp();
   const navigate = useNavigate();
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [phase, setPhase] = useState<Phase>('card');
   const [leaving, setLeaving] = useState(false);
   const [shake, setShake] = useState(false);
+  const [cine, setCine] = useState<{ label: string; name: string; color: string } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   // The pack reveal goes from the most common card to the rarest.
@@ -123,6 +125,7 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
+      if (cine) return;
       if (event.key === 'Escape') onClose();
       if (event.code === 'Space' && phase === 'card') {
         event.preventDefault();
@@ -137,14 +140,24 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
     };
   });
 
+  // Closing the reveal must not leave the epic music mood running.
+  useEffect(() => () => { setMusicMood('reveal'); }, [setMusicMood]);
+
   function advance() {
     if (leaving) return;
     if (!revealed) {
+      // A full-screen title card for the rarest pulls, then the card itself.
+      if (rank >= 5 && !user?.settings?.reducedMotion) {
+        setMusicMood('epic');
+        setCine({ label: meta.label, name: current?.card.name ?? 'Carte légendaire', color: meta.color });
+        return;
+      }
       setRevealed(true);
       return;
     }
     if (index >= total - 1) {
       setPhase('summary');
+      setMusicMood('reveal');
       play('success');
       return;
     }
@@ -197,6 +210,7 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
     <div className={`reveal-layer ${shake ? 'shake' : ''}`} style={{ ['--r' as any]: meta.color }}>
       <div className="reveal-rays show" style={{ ['--r' as any]: meta.color }} />
       <div className="reveal-aura show" />
+      {revealed && <div key={`flash-${index}`} className="reveal-flash" aria-hidden="true" />}
       <div className="reveal-top">
         <div>
           <div className="eyebrow">{opening.booster.name}</div>
@@ -308,6 +322,18 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
         Espace, carte ou bouton pour avancer · Échap pour fermer
       </p>
       <canvas ref={canvasRef} className="particle-canvas" />
+      {cine && (
+        <RarityCinematic
+          label={cine.label}
+          name={cine.name}
+          color={cine.color}
+          onDone={() => {
+            setCine(null);
+            setMusicMood('reveal');
+            setRevealed(true);
+          }}
+        />
+      )}
     </div>,
     document.body,
   );

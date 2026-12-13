@@ -110,7 +110,7 @@ if (typeof window !== 'undefined') {
 }
 
 export default function SettingsPage() {
-  const { user, loading, refresh, logout, toast, soundEnabled, toggleSound, play } = useApp();
+  const { user, loading, refresh, logout, toast, soundEnabled, toggleSound, musicEnabled, toggleMusic, openIntro, play } = useApp();
   const navigate = useNavigate();
   useDocumentTitle('Paramètres');
 
@@ -517,6 +517,22 @@ export default function SettingsPage() {
 
               <div className="row-between" style={{ gap: 14 }}>
                 <div>
+                  <div className="strong small">Musique du multivers</div>
+                  <div className="tiny dim">Bande originale synthétisée : nappes, basse et cloches. Aucun fichier audio téléchargé.</div>
+                </div>
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    checked={musicEnabled}
+                    onChange={toggleMusic}
+                    aria-label="Activer la musique"
+                  />
+                  <span className="track" />
+                </label>
+              </div>
+
+              <div className="row-between" style={{ gap: 14 }}>
+                <div>
                   <div className="strong small">Réduire les animations</div>
                   <div className="tiny dim">Coupe les transitions longues, particules et rotations.</div>
                 </div>
@@ -560,6 +576,9 @@ export default function SettingsPage() {
                 </button>
                 <button className="btn btn-sm btn-ghost" onClick={() => play('coin')} disabled={!soundEnabled}>
                   <Icon name="coin" size={13} /> Son de pièce
+                </button>
+                <button className="btn btn-sm btn-ghost" onClick={openIntro}>
+                  <Icon name="sparkle" size={13} /> Revoir la cinématique
                 </button>
               </div>
             </div>

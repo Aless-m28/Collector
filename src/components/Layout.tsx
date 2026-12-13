@@ -75,7 +75,7 @@ const NOTIF_ICON: Record<string, string> = {
 };
 
 export function Layout() {
-  const { user, logout, notifications, unread, markNotificationsRead, soundEnabled, toggleSound, setSearchOpen } = useApp();
+  const { user, logout, notifications, unread, markNotificationsRead, soundEnabled, toggleSound, musicEnabled, toggleMusic, setSearchOpen } = useApp();
   const [notifOpen, setNotifOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const location = useLocation();
@@ -136,6 +136,25 @@ export function Layout() {
 
   return (
     <div className="app">
+      <div className="ambient" aria-hidden="true">
+        <span className="ambient-orb a" />
+        <span className="ambient-orb b" />
+        <span className="ambient-orb c" />
+        <div className="ambient-dust">
+          {Array.from({ length: 18 }, (_, index) => (
+            <span
+              key={index}
+              style={{
+                left: `${(index * 43) % 100}%`,
+                bottom: `${(index * 13) % 70}%`,
+                animationDelay: `${(index % 8) * 0.9}s`,
+                animationDuration: `${9 + (index % 5) * 2.4}s`,
+              }}
+            />
+          ))}
+        </div>
+      </div>
+      <div key={location.key} className="route-sweep" aria-hidden="true" />
       <div className="shell">
         <aside className="sidebar">
           <Link to={STATIC_DEMO ? '/shop' : '/'} className="brand">
@@ -244,6 +263,17 @@ export function Layout() {
                 <span className="gem">◇</span>
                 <span>{user?.gems ?? 0}</span>
               </Link>
+              <button
+                type="button"
+                className={`music-pill hide-mobile ${musicEnabled ? 'on' : ''}`}
+                onClick={toggleMusic}
+                title={musicEnabled ? 'Couper la musique' : 'Activer la musique'}
+                aria-label={musicEnabled ? 'Couper la musique' : 'Activer la musique'}
+                aria-pressed={musicEnabled}
+              >
+                <Icon name={musicEnabled ? 'music' : 'musicOff'} size={15} />
+                <span className="eq" aria-hidden="true"><i /><i /><i /><i /></span>
+              </button>
               <button className="icon-btn hide-mobile" onClick={toggleSound} title={soundEnabled ? 'Couper le son' : 'Activer le son'}>
                 <Icon name={soundEnabled ? 'volume' : 'volumeOff'} size={15} />
               </button>
@@ -328,6 +358,15 @@ export function Layout() {
               </div>
             </div>
           ))}
+          <div>
+            <div className="more-group">Ambiance</div>
+            <div className="more-grid">
+              <button type="button" className="more-tile" onClick={toggleMusic} aria-pressed={musicEnabled}>
+                <Icon name={musicEnabled ? 'musicOff' : 'music'} size={18} />
+                <span>{musicEnabled ? 'Couper la musique' : 'Activer la musique'}</span>
+              </button>
+            </div>
+          </div>
           {STATIC_DEMO && (
             <div>
               <div className="more-group">Réglages</div>

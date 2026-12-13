@@ -107,7 +107,8 @@ boosterRouter.post('/boosters/:slug/open', requireAuth, rateLimit('booster', 30,
   const pityForced = counter + 1 >= PITY_THRESHOLD;
 
   const balance = get<{ coins: number; gems: number }>('SELECT coins, gems FROM users WHERE id = ?', userId);
-  if (!balance || balance.coins < costCoins || balance.gems < costGems) {
+  // Only the currency being charged must be covered.
+  if (!balance || (costCoins > 0 && balance.coins < costCoins) || (costGems > 0 && balance.gems < costGems)) {
     res.status(400).json({ error: currency === 'gems' ? 'Gems insuffisants.' : 'Coins insuffisants.' });
     return;
   }

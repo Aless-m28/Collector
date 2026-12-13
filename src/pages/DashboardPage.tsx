@@ -6,7 +6,7 @@ import { useApi, useDocumentTitle } from '../lib/api';
 import { useApp } from '../store';
 import { api } from '../lib/api';
 import { CardTile } from '../components/CardTile';
-import { Empty, Icon, Progress, SectionHead, Stat, WorkTile } from '../components/ui';
+import { Crest, Empty, Icon, Progress, SectionHead, Stat, WorkTile } from '../components/ui';
 import { timeAgo } from '../lib/format';
 
 interface DashboardData {
@@ -114,11 +114,13 @@ export default function DashboardPage() {
             <div className="hero-stat"><b>{data?.stats.divineCount ?? 0}</b><span>Divine & Secret</span></div>
           </div>
         </div>
-        <div className="hero-orb">
-          <div style={{ width: '100%', height: '100%', borderRadius: '50%', background: 'radial-gradient(circle, rgba(212,175,55,.25), transparent 65%)', border: '1px solid rgba(212,175,55,.25)', display: 'grid', placeItems: 'center' }}>
-            <div style={{ width: '62%', height: '62%', borderRadius: '50%', border: '1px solid rgba(255,233,168,.35)', display: 'grid', placeItems: 'center' }}>
-              <div className="display" style={{ fontSize: 12, letterSpacing: '0.3em', color: 'var(--gold-soft)' }}>NIVEAU {economy?.level ?? user?.level}</div>
-            </div>
+        <div className="hero-orb" aria-hidden="true">
+          <div className="orbit-ring r1"><i className="orbit-dot" /></div>
+          <div className="orbit-ring r2"><i className="orbit-dot" /></div>
+          <div className="orbit-ring r3"><i className="orbit-dot" /></div>
+          <div className="orbit-core">
+            <Crest size={44} />
+            <span>NIVEAU {economy?.level ?? user?.level}</span>
           </div>
         </div>
       </section>

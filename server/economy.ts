@@ -27,7 +27,8 @@ export function credit(userId: number, coins: number, gems: number, kind: string
 export function debit(userId: number, coins: number, gems: number, kind: string, note = ''): boolean {
   const user = get<{ coins: number; gems: number }>('SELECT coins, gems FROM users WHERE id = ?', userId);
   if (!user) return false;
-  if (user.coins < coins || user.gems < gems) return false;
+  // A currency with a zero cost is not checked: a negative balance must not block the other currency.
+  if ((coins > 0 && user.coins < coins) || (gems > 0 && user.gems < gems)) return false;
   run('UPDATE users SET coins = coins - ?, gems = gems - ?, updated_at = ? WHERE id = ?', coins, gems, now(), userId);
   run('INSERT INTO ledger (user_id, kind, coins, gems, note, created_at) VALUES (?,?,?,?,?,?)', userId, -coins, -gems, kind, note, now());
   return true;

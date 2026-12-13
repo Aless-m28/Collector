@@ -26,6 +26,8 @@ const ICONS: Record<string, React.ReactNode> = {
   bell: <><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></>,
   volume: <><path d="M4 9v6h4l5 4V5L8 9z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12" /></>,
   volumeOff: <><path d="M4 9v6h4l5 4V5L8 9z" /><path d="m17 9 5 6M22 9l-5 6" /></>,
+  music: <><path d="M9 18V5l10.5-2v13" /><ellipse cx="6.4" cy="18" rx="2.7" ry="2.4" /><ellipse cx="16.9" cy="16" rx="2.7" ry="2.4" /></>,
+  musicOff: <><path d="M9 18V5l10.5-2v13" /><ellipse cx="6.4" cy="18" rx="2.7" ry="2.4" /><ellipse cx="16.9" cy="16" rx="2.7" ry="2.4" /><path d="m3 3 18 18" /></>,
   coin: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5v9M9.5 10h4a1.7 1.7 0 0 1 0 3.4h-3a1.7 1.7 0 0 0 0 3.4h4" /></>,
   gem: <><path d="m12 2.5 7 5.5-7 13.5L5 8z" /><path d="M5 8h14M9.5 8 12 21.5 14.5 8M12 2.5 9.5 8l2.5 13.5L14.5 8z" /></>,
   arrowRight: <><path d="M4 12h16M14 6l6 6-6 6" /></>,

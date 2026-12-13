@@ -13,7 +13,7 @@ import { STATIC_DEMO } from '../lib/staticData';
 export default function BoosterPage() {
   const { slug = '' } = useParams();
   const navigate = useNavigate();
-  const { user, refresh, toast, play } = useApp();
+  const { user, refresh, toast, play, setMusicMood } = useApp();
   const { data: boosters, loading, error, reload } = useApi<Booster[]>('/boosters');
   const { data: pity, reload: reloadPity } = useApi<{ threshold: number; counters: Record<string, number> }>('/boosters/pity');
   const [phase, setPhase] = useState<'idle' | 'tearing' | 'opening'>('idle');
@@ -39,11 +39,19 @@ export default function BoosterPage() {
     else setCurrency('coins');
   }, [booster]);
 
+  // The booster stage gets its own music intensity. Reset after the page unmounts.
+  useEffect(() => {
+    setMusicMood('reveal');
+    return () => {
+      window.setTimeout(() => setMusicMood('menu'), 0);
+    };
+  }, [setMusicMood]);
+
   async function openBoost() {
     if (!booster || phase !== 'idle' || busy) return;
-    const costCoins = currency === 'coins' ? booster.priceCoins : 0;
-    const costGems = currency === 'gems' ? booster.priceGems : 0;
-    if ((user?.coins ?? 0) < costCoins || (user?.gems ?? 0) < costGems) {
+    const shortOnCoins = currency === 'coins' && (user?.coins ?? 0) < booster.priceCoins;
+    const shortOnGems = currency === 'gems' && (user?.gems ?? 0) < booster.priceGems;
+    if (shortOnCoins || shortOnGems) {
       toast(currency === 'gems' ? 'Gems insuffisants.' : 'Coins insuffisants.', 'error');
       play('error');
       return;
@@ -98,6 +106,7 @@ export default function BoosterPage() {
         <div>
           <div className="open-stage" style={{ minHeight: 'calc(100vh - 240px)', border: '1px solid var(--line)', borderRadius: 20, background: 'radial-gradient(circle at 50% 40%, rgba(20,18,30,.9), rgba(5,5,9,.98))' }}>
             <div className="glow" />
+            <div className={`open-flash ${phase !== 'idle' ? 'on' : ''}`} aria-hidden="true" />
             <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '30px 16px' }}>
               <div className="eyebrow center" style={{ marginBottom: 10 }}>{STATIC_DEMO ? 'Sceau scellé · tirage local' : 'Sceau scellé · tir serveur'}</div>
               <h1 className="display" style={{ fontSize: 'clamp(30px,4vw,46px)', textAlign: 'center' }}>{booster.name}</h1>
