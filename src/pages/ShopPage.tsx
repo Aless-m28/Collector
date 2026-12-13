@@ -5,7 +5,7 @@ import { RARITY } from '@shared/config';
 import { useApi, useDocumentTitle } from '../lib/api';
 import { useApp } from '../store';
 import { Empty, ErrorBox, Icon, Loading, RarityLegend, SectionHead } from '../components/ui';
-import { boosterImage } from '../components/BoosterPack';
+import { boosterImage } from '../lib/boosterArt';
 import { STATIC_DEMO } from '../lib/staticData';
 
 const CATEGORY_LABEL: Record<string, string> = {

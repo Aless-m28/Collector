@@ -4,7 +4,7 @@ import type { EventObjective, GameEvent, Rarity, Variant } from '@shared/types';
 import { RARITY, VARIANT, formatDate, timeLeft } from '@shared/config';
 import { api, useApi, useDocumentTitle } from '../lib/api';
 import { useApp } from '../store';
-import { boosterImage } from '../components/BoosterPack';
+import { boosterImage } from '../lib/boosterArt';
 import { Avatar, Empty, Icon, Loading, Progress, RarityBadge, SectionHead } from '../components/ui';
 
 interface EventBooster {

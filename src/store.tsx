@@ -171,7 +171,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     music.setEnabled(musicEnabled);
     storeMusicPreference(musicEnabled);
     if (!musicEnabled) return;
-    const begin = () => music.start();
+    const begin = () => {
+      music.start();
+      window.removeEventListener('pointerdown', begin);
+      window.removeEventListener('keydown', begin);
+    };
     window.addEventListener('pointerdown', begin, { once: true });
     window.addEventListener('keydown', begin, { once: true });
     return () => {

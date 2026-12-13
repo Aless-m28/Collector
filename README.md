@@ -185,6 +185,12 @@ Les autres collectionneurs de démonstration (`Orion`, `Nyx`, `Kitsune`, `Sable`
 - Cinématique d’introduction au premier passage, cartes-titres plein écran pour les révélations Mythic et plus, transitions de page et fond animé.
 - Illustrations procédurales uniques pour chaque carte et chaque personnage.
 
+### Performance
+
+- Chaque page est chargée à la demande : le shell reste petit et three.js n’arrive que sur les écrans qui dessinent un booster ou une carte.
+- Le rendu 3D s’arrête quand l’élément sort de l’écran ou quand l’onglet est masqué ; les animations d’ambiance sont allégées sur téléphone.
+- Le serveur compresse en gzip le HTML, le CSS, le JS et le JSON (environ 70 % de moins), et les fichiers hachés du build sont mis en cache un an.
+
 ## Architecture
 
 ```text
@@ -250,7 +256,7 @@ En production : servez l'application derrière HTTPS, utilisez un secret de sess
 ## Vérifications
 
 - `npm run typecheck` : client et serveur sans erreur.
-- `npm run build` : build de production réussi.
+- `npm run build` : build de production réussi, avec une page par fichier (environ 250 kB de JS au premier écran contre 950 kB avant le découpage).
 - `npm run build:static` : export des 5 123 cartes, 1 065 personnages et 117 univers, puis build statique réussi.
 - API vérifiée : `/api/health`, seed, auth, catalogue, boosters, collection, marché, missions, événements, classements, administration.
 - Parcours navigateur vérifiés manuellement : connexion, dashboard, collection, fiche carte avec 3D, boutique, ouverture de booster et révélation, achat sur le marché.

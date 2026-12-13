@@ -1,31 +1,42 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { BrowserRouter, HashRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from './store';
 import { STATIC_DEMO } from './lib/staticData';
 import { Layout } from './components/Layout';
 import { Crest, Empty, Icon } from './components/ui';
 import { IntroCinematic } from './components/Cinematic';
-import AuthPage from './pages/AuthPage';
-import DashboardPage from './pages/DashboardPage';
-import ShopPage from './pages/ShopPage';
-import EncyclopediaPage from './pages/EncyclopediaPage';
-import WorkDetailPage from './pages/WorkDetailPage';
-import CharacterDetailPage from './pages/CharacterDetailPage';
-import CollectionPage from './pages/CollectionPage';
-import InventoryPage from './pages/InventoryPage';
-import MarketPage from './pages/MarketPage';
-import ProfilePage from './pages/ProfilePage';
-import LeaderboardsPage from './pages/LeaderboardsPage';
-import MissionsPage from './pages/MissionsPage';
-import AchievementsPage from './pages/AchievementsPage';
-import EventsPage from './pages/EventsPage';
-import EventDetailPage from './pages/EventDetailPage';
-import SettingsPage from './pages/SettingsPage';
-import AdminPage from './pages/AdminPage';
 
+// Every page is a separate chunk: the shell and the first screen stay small,
+// and three.js only downloads on the pages that draw a pack or a card.
+const AuthPage = lazy(() => import('./pages/AuthPage'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const ShopPage = lazy(() => import('./pages/ShopPage'));
+const EncyclopediaPage = lazy(() => import('./pages/EncyclopediaPage'));
+const WorkDetailPage = lazy(() => import('./pages/WorkDetailPage'));
+const CharacterDetailPage = lazy(() => import('./pages/CharacterDetailPage'));
+const CollectionPage = lazy(() => import('./pages/CollectionPage'));
+const InventoryPage = lazy(() => import('./pages/InventoryPage'));
+const MarketPage = lazy(() => import('./pages/MarketPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const LeaderboardsPage = lazy(() => import('./pages/LeaderboardsPage'));
+const MissionsPage = lazy(() => import('./pages/MissionsPage'));
+const AchievementsPage = lazy(() => import('./pages/AchievementsPage'));
+const EventsPage = lazy(() => import('./pages/EventsPage'));
+const EventDetailPage = lazy(() => import('./pages/EventDetailPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const AdminPage = lazy(() => import('./pages/AdminPage'));
 const BoosterPage = lazy(() => import('./pages/BoosterPage'));
 const CardDetailPage = lazy(() => import('./pages/CardDetailPage'));
+
 const Router = STATIC_DEMO ? HashRouter : BrowserRouter;
+
+function Page({ children, label = 'Ouverture du multivers…' }: { children: ReactNode; label?: string }) {
+  return (
+    <Suspense fallback={<div className="loading-block"><div className="spinner" /><span>{label}</span></div>}>
+      {children}
+    </Suspense>
+  );
+}
 
 function Splash() {
   const [slow, setSlow] = useState(false);
@@ -82,7 +93,7 @@ function AuthGate() {
   const { user, loading } = useApp();
   if (loading) return <Splash />;
   if (user) return <Navigate to="/" replace />;
-  return <AuthPage />;
+  return <Suspense fallback={<Splash />}><AuthPage /></Suspense>;
 }
 
 function NotFoundPage() {
@@ -141,16 +152,16 @@ function StaticRoutes() {
       <Route path="/auth" element={<Navigate to="/shop" replace />} />
       <Route element={<Protected />}>
         <Route path="/" element={<Navigate to="/shop" replace />} />
-        <Route path="/shop" element={<ShopPage />} />
-        <Route path="/open/:slug" element={<Suspense fallback={<div className="loading-block"><div className="spinner" /><span>Préparation du sceau</span></div>}><BoosterPage /></Suspense>} />
-        <Route path="/market" element={<MarketPage />} />
-        <Route path="/collection" element={<CollectionPage />} />
-        <Route path="/inventory" element={<InventoryPage />} />
-        <Route path="/catalog" element={<EncyclopediaPage />} />
-        <Route path="/catalog/:category" element={<EncyclopediaPage />} />
-        <Route path="/universe/:slug" element={<WorkDetailPage />} />
-        <Route path="/character/:slug" element={<CharacterDetailPage />} />
-        <Route path="/card/:id" element={<Suspense fallback={<div className="loading-block"><div className="spinner" /><span>Chargement de la carte</span></div>}><CardDetailPage /></Suspense>} />
+        <Route path="/shop" element={<Page><ShopPage /></Page>} />
+        <Route path="/open/:slug" element={<Page label="Préparation du sceau"><BoosterPage /></Page>} />
+        <Route path="/market" element={<Page><MarketPage /></Page>} />
+        <Route path="/collection" element={<Page><CollectionPage /></Page>} />
+        <Route path="/inventory" element={<Page><InventoryPage /></Page>} />
+        <Route path="/catalog" element={<Page><EncyclopediaPage /></Page>} />
+        <Route path="/catalog/:category" element={<Page><EncyclopediaPage /></Page>} />
+        <Route path="/universe/:slug" element={<Page><WorkDetailPage /></Page>} />
+        <Route path="/character/:slug" element={<Page><CharacterDetailPage /></Page>} />
+        <Route path="/card/:id" element={<Page label="Chargement de la carte"><CardDetailPage /></Page>} />
         <Route path="*" element={<Navigate to="/shop" replace />} />
       </Route>
     </Routes>
@@ -162,26 +173,26 @@ function ServerRoutes() {
     <Routes>
       <Route path="/auth" element={<AuthGate />} />
       <Route element={<Protected />}>
-        <Route path="/" element={<DashboardPage />} />
-        <Route path="/shop" element={<ShopPage />} />
-        <Route path="/open/:slug" element={<Suspense fallback={<div className="loading-block"><div className="spinner" /><span>Préparation du sceau</span></div>}><BoosterPage /></Suspense>} />
-        <Route path="/catalog" element={<EncyclopediaPage />} />
-        <Route path="/catalog/:category" element={<EncyclopediaPage />} />
-        <Route path="/universe/:slug" element={<WorkDetailPage />} />
-        <Route path="/character/:slug" element={<CharacterDetailPage />} />
-        <Route path="/card/:id" element={<Suspense fallback={<div className="loading-block"><div className="spinner" /><span>Chargement de la carte</span></div>}><CardDetailPage /></Suspense>} />
-        <Route path="/collection" element={<CollectionPage />} />
-        <Route path="/inventory" element={<InventoryPage />} />
-        <Route path="/market" element={<MarketPage />} />
-        <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/u/:username" element={<ProfilePage />} />
-        <Route path="/leaderboards" element={<LeaderboardsPage />} />
-        <Route path="/missions" element={<MissionsPage />} />
-        <Route path="/achievements" element={<AchievementsPage />} />
-        <Route path="/events" element={<EventsPage />} />
-        <Route path="/events/:slug" element={<EventDetailPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="/admin" element={<AdminPage />} />
+        <Route path="/" element={<Page><DashboardPage /></Page>} />
+        <Route path="/shop" element={<Page><ShopPage /></Page>} />
+        <Route path="/open/:slug" element={<Page label="Préparation du sceau"><BoosterPage /></Page>} />
+        <Route path="/catalog" element={<Page><EncyclopediaPage /></Page>} />
+        <Route path="/catalog/:category" element={<Page><EncyclopediaPage /></Page>} />
+        <Route path="/universe/:slug" element={<Page><WorkDetailPage /></Page>} />
+        <Route path="/character/:slug" element={<Page><CharacterDetailPage /></Page>} />
+        <Route path="/card/:id" element={<Page label="Chargement de la carte"><CardDetailPage /></Page>} />
+        <Route path="/collection" element={<Page><CollectionPage /></Page>} />
+        <Route path="/inventory" element={<Page><InventoryPage /></Page>} />
+        <Route path="/market" element={<Page><MarketPage /></Page>} />
+        <Route path="/profile" element={<Page><ProfilePage /></Page>} />
+        <Route path="/u/:username" element={<Page><ProfilePage /></Page>} />
+        <Route path="/leaderboards" element={<Page><LeaderboardsPage /></Page>} />
+        <Route path="/missions" element={<Page><MissionsPage /></Page>} />
+        <Route path="/achievements" element={<Page><AchievementsPage /></Page>} />
+        <Route path="/events" element={<Page><EventsPage /></Page>} />
+        <Route path="/events/:slug" element={<Page><EventDetailPage /></Page>} />
+        <Route path="/settings" element={<Page><SettingsPage /></Page>} />
+        <Route path="/admin" element={<Page><AdminPage /></Page>} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

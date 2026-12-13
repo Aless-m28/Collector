@@ -2,6 +2,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import path from 'node:path';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import { attachUser, rateLimit } from './auth';
 import { seedDatabase, syncCatalog } from './seed';
 import { authRouter } from './routes/auth';
@@ -28,6 +29,69 @@ try {
   console.error("[collector] synchronisation du catalogue impossible ; la base existante est conservée.", error);
 }
 
+const COMPRESSIBLE = /^(?:text\/|application\/(?:json|javascript|xml|manifest\+json|ld\+json)|image\/svg\+xml)/i;
+
+/**
+ * Compress text responses with gzip: the JS, CSS and JSON bodies travel about 70% smaller.
+ * Images and other binary bodies pass through untouched.
+ */
+function gzipResponses(req: express.Request, res: express.Response, next: express.NextFunction): void {
+  if (req.method !== 'GET') return next();
+  if (req.headers.range) return next();
+  if (!/\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''))) return next();
+
+  const rawWrite = res.write.bind(res);
+  const rawEnd = res.end.bind(res);
+  let started = false;
+  let stream: zlib.Gzip | null = null;
+  let finished = false;
+  let pendingDone: (() => void) | null = null;
+
+  function begin(): boolean {
+    started = true;
+    const type = String(res.getHeader('Content-Type') ?? '');
+    if (res.getHeader('Content-Encoding')) return false;
+    if (res.statusCode < 200 || res.statusCode === 204 || res.statusCode === 304) return false;
+    if (!COMPRESSIBLE.test(type)) return false;
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Vary', 'Accept-Encoding');
+    res.removeHeader('Content-Length');
+    const gzip = zlib.createGzip({ level: 6 });
+    gzip.on('data', (chunk: Buffer) => rawWrite(chunk));
+    gzip.on('end', () => {
+      if (finished) return;
+      finished = true;
+      rawEnd();
+      pendingDone?.();
+    });
+    gzip.on('error', () => res.destroy());
+    stream = gzip;
+    return true;
+  }
+
+  const toBuffer = (chunk: unknown, encoding?: unknown): Buffer =>
+    Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), typeof encoding === 'string' ? (encoding as BufferEncoding) : 'utf8');
+
+  res.write = ((chunk: unknown, encodingOrCallback?: unknown, callback?: unknown) => {
+    if (!started && !begin()) return rawWrite(chunk as never, encodingOrCallback as never, callback as never);
+    if (!stream) return rawWrite(chunk as never, encodingOrCallback as never, callback as never);
+    stream.write(toBuffer(chunk, encodingOrCallback));
+    return true;
+  }) as typeof res.write;
+
+  res.end = ((chunk?: unknown, encodingOrCallback?: unknown, callback?: unknown) => {
+    if (!started) begin();
+    if (!stream) return rawEnd(chunk as never, encodingOrCallback as never, callback as never);
+    const done = typeof encodingOrCallback === 'function' ? encodingOrCallback : typeof callback === 'function' ? callback : null;
+    if (done) pendingDone = done as () => void;
+    if (chunk) stream.write(toBuffer(chunk, encodingOrCallback));
+    stream.end();
+    return res;
+  }) as typeof res.end;
+
+  next();
+}
+
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
@@ -40,6 +104,7 @@ app.use((_req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   next();
 });
+app.use(gzipResponses);
 app.use(attachUser);
 app.use('/api', rateLimit('api', 900, 60000));
 

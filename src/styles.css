@@ -812,6 +812,7 @@ table.data tr:hover td { background: rgba(255, 255, 255, 0.018); }
     background: rgba(7, 7, 10, 0.93); backdrop-filter: blur(20px); border-top: 1px solid var(--line);
     justify-content: space-around;
   }
+  .mobile-nav { backdrop-filter: none; background: rgba(7, 7, 10, 0.97); }
   .mobile-nav a, .mobile-nav button {
     display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 5px 6px; flex: 1; min-width: 0;
     border: 0; background: none; border-radius: 8px; color: var(--dim); font-size: 8.5px; letter-spacing: 0.02em;
@@ -1144,6 +1145,8 @@ html[data-motion='reduced'] *, html[data-motion='reduced'] *::before, html[data-
   .cine-rarity-label { font-size: clamp(28px, 9vw, 44px); }
   .cine-rarity-name { font-size: 22px; }
   .music-pill { height: 32px; padding: 0 9px; }
-  .ambient-orb { opacity: 0.1; }
+  /* Phones: cheaper compositing keeps the scroll smooth. */
+  .ambient-orb { opacity: 0.1; filter: blur(52px); animation: none; }
+  .ambient-dust span { animation: none; opacity: 0.35; }
 }
 

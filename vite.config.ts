@@ -20,6 +20,9 @@ export default defineConfig({
   build: {
     outDir: 'dist/client',
     emptyOutDir: true,
+    target: 'es2020',
+    cssCodeSplit: true,
+    reportCompressedSize: true,
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
       output: {

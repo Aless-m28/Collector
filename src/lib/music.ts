@@ -215,6 +215,9 @@ class MusicEngine {
   private tick(): void {
     const ctx = this.ctx;
     if (!ctx || !this.playing || !this.enabled) return;
+    // A hidden tab or a suspended context would queue notes that all fire at once
+    // when the page comes back. Skip those ticks and resync on the next audible one.
+    if (document.hidden || ctx.state !== 'running') return;
     const now = ctx.currentTime;
     const horizon = now + 0.7;
 

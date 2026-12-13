@@ -1,24 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { shouldUseStaticVisuals } from '../lib/webgl';
-
-const ART_BASE = `${import.meta.env.BASE_URL}art/`;
-
-const ART_MAP: Record<string, string> = {
-  anime: `${ART_BASE}booster-anime.jpg`,
-  manga: `${ART_BASE}booster-manga.jpg`,
-  gaming: `${ART_BASE}booster-gaming.jpg`,
-  character: `${ART_BASE}booster-multiverse.jpg`,
-  multiverse: `${ART_BASE}booster-multiverse.jpg`,
-  void: `${ART_BASE}booster-multiverse.jpg`,
-  eclipse: `${ART_BASE}booster-multiverse.jpg`,
-  neon: `${ART_BASE}booster-gaming.jpg`,
-  blades: `${ART_BASE}booster-anime.jpg`,
-};
-
-export function boosterImage(art: string): string {
-  return ART_MAP[art] ?? ART_MAP.multiverse;
-}
+import { boosterImage } from '../lib/boosterArt';
 
 function drawPack(art: string, name: string): Promise<HTMLCanvasElement> {
   const width = 600;
@@ -233,9 +216,18 @@ export function BoosterPack({ art, name, phase, onActivate, disabled, staticArt 
 
       const clock = new THREE.Clock();
       let lastFrame = 0;
+      // Stop drawing when the pack leaves the screen or the tab is hidden.
+      let inView = true;
+      const intersection = new IntersectionObserver(([entry]) => {
+        inView = entry.isIntersecting;
+      }, { rootMargin: '80px' });
+      intersection.observe(container!);
+      teardown.push(() => intersection.disconnect());
+      const scaleTarget = new THREE.Vector3();
       const animate = (now: number) => {
         if (disposed) return;
         frame = requestAnimationFrame(animate);
+        if (!inView || document.hidden) return;
         if (now - lastFrame < 33) return;
         lastFrame = now;
         const elapsed = clock.getElapsedTime();
@@ -245,7 +237,8 @@ export function BoosterPack({ art, name, phase, onActivate, disabled, staticArt 
         group.position.y = Math.sin(elapsed * 1.25) * 0.06;
         const tearing = phaseRef.current !== 'idle';
         const targetScale = tearing ? 1.12 : 1;
-        group.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.08);
+        scaleTarget.set(targetScale, targetScale, targetScale);
+        group.scale.lerp(scaleTarget, 0.08);
         if (tearing) {
           group.rotation.z += Math.sin(elapsed * 42) * 0.012;
           face.emissiveIntensity = 0.35 + Math.abs(Math.sin(elapsed * 14)) * 1.6;

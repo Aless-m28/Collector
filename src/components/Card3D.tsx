@@ -245,9 +245,17 @@ export function Card3D({ card, staticArt }: { card: Card; staticArt?: boolean })
 
       const clock = new THREE.Clock();
       let lastFrame = 0;
+      // Stop drawing when the card leaves the screen or the tab is hidden.
+      let inView = true;
+      const intersection = new IntersectionObserver(([entry]) => {
+        inView = entry.isIntersecting;
+      }, { rootMargin: '80px' });
+      intersection.observe(container!);
+      cleanup.push(() => intersection.disconnect());
       const animate = (now: number) => {
         if (disposed) return;
         frame = requestAnimationFrame(animate);
+        if (!inView || document.hidden) return;
         if (now - lastFrame < 33) return;
         lastFrame = now;
         const elapsed = clock.getElapsedTime();

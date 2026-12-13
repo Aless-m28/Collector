@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import type { GameEvent } from '@shared/types';
 import { formatDate, timeLeft } from '@shared/config';
 import { useApi, useDocumentTitle } from '../lib/api';
-import { boosterImage } from '../components/BoosterPack';
+import { boosterImage } from '../lib/boosterArt';
 import { Empty, ErrorBox, Icon, Loading, SectionHead } from '../components/ui';
 
 interface EventBooster {
