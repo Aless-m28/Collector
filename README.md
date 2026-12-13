@@ -153,8 +153,8 @@ Les autres collectionneurs de démonstration (`Orion`, `Nyx`, `Kitsune`, `Sable`
 - Mode « cartes manquantes » pour visualiser les trous d'un univers.
 - Doublons, favoris, valeur totale, complétion globale et par univers.
 - Inventaire dédié : quantités, numéros de série, obtention, actions de vente.
-- **La Résistance** : défausse les doublons sous Légendaire, ou toutes les cartes sous Légendaire en mode total.
-  Les cartes Légendaire+, les favoris et les cartes en vente sont toujours conservés ; chaque carte défaussée paie des coins.
+- **Le Rebirth** : dissout les doublons sous Légendaire, ou toutes les cartes sous Légendaire en mode total.
+  Les cartes Légendaire+, les favoris et les cartes en vente sont toujours conservés ; chaque carte dissoute paie des coins.
 - Vitrines publiques sur les profils.
 
 ### Marché

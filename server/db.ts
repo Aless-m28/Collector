@@ -391,14 +391,14 @@ export function initSchema(): void {
     PRIMARY KEY (user_id, booster_id, day_key)
   );
 
-  CREATE TABLE IF NOT EXISTS resistance_purges (
+  CREATE TABLE IF NOT EXISTS rebirths (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     copies INTEGER NOT NULL,
     coins INTEGER NOT NULL,
     created_at TEXT NOT NULL
   );
-  CREATE INDEX IF NOT EXISTS idx_resistance_user ON resistance_purges(user_id);
+  CREATE INDEX IF NOT EXISTS idx_rebirth_user ON rebirths(user_id);
   `);
 
   // Missions live in their own DDL so an older table can be rebuilt with the monthly scope.
@@ -439,10 +439,27 @@ function ensureColumn(table: string, column: string, definition: string): void {
   if (!exists) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
 }
 
-/** Migrate a database built before free packs, monthly quests and the resistance system. */
+/** Migrate a database built before free packs, monthly quests and the Rebirth system. */
 function migrate(): void {
   ensureColumn('boosters', 'free_per_day', 'INTEGER NOT NULL DEFAULT 0');
   ensureColumn('missions', 'difficulty', 'INTEGER NOT NULL DEFAULT 1');
+  // Rename the old Resistance table and its mission/achievement codes once.
+  try {
+    if (get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'resistance_purges'")) {
+      db.exec('INSERT INTO rebirths (user_id, copies, coins, created_at) SELECT user_id, copies, coins, created_at FROM resistance_purges');
+      db.exec('DROP TABLE resistance_purges');
+    }
+  } catch { /* the new table is empty or already renamed */ }
+  const renamed: [string, string, string][] = [
+    ['missions', 'w_purge', 'w_rebirth'],
+    ['missions', 'm_purge', 'm_rebirth'],
+    ['achievements', 'resist_1', 'rebirth_1'],
+    ['achievements', 'resist_100', 'rebirth_100'],
+    ['achievements', 'resist_1000', 'rebirth_1000'],
+  ];
+  for (const [table, from, to] of renamed) {
+    try { run(`UPDATE ${table} SET code = ? WHERE code = ?`, to, from); } catch { /* table may not exist yet */ }
+  }
   const sql = get<{ sql: string }>("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'missions'")?.sql ?? '';
   if (sql && !sql.includes("'monthly'")) {
     // SQLite cannot change a CHECK constraint: rebuild the two mission tables once.

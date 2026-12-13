@@ -21,7 +21,7 @@ const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const LeaderboardsPage = lazy(() => import('./pages/LeaderboardsPage'));
 const MissionsPage = lazy(() => import('./pages/MissionsPage'));
 const AchievementsPage = lazy(() => import('./pages/AchievementsPage'));
-const ResistancePage = lazy(() => import('./pages/ResistancePage'));
+const RebirthPage = lazy(() => import('./pages/RebirthPage'));
 const EventsPage = lazy(() => import('./pages/EventsPage'));
 const EventDetailPage = lazy(() => import('./pages/EventDetailPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
@@ -190,7 +190,7 @@ function ServerRoutes() {
         <Route path="/leaderboards" element={<Page><LeaderboardsPage /></Page>} />
         <Route path="/missions" element={<Page><MissionsPage /></Page>} />
         <Route path="/achievements" element={<Page><AchievementsPage /></Page>} />
-        <Route path="/resistance" element={<Page><ResistancePage /></Page>} />
+        <Route path="/rebirth" element={<Page><RebirthPage /></Page>} />
         <Route path="/events" element={<Page><EventsPage /></Page>} />
         <Route path="/events/:slug" element={<Page><EventDetailPage /></Page>} />
         <Route path="/settings" element={<Page><SettingsPage /></Page>} />

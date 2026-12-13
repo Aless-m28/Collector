@@ -36,7 +36,7 @@ const FULL_NAV: { group: string; items: NavEntry[] }[] = [
     items: [
       { to: '/missions', label: 'Missions', icon: 'target' },
       { to: '/achievements', label: 'Succès', icon: 'star' },
-      { to: '/resistance', label: 'Résistance', icon: 'shield' },
+      { to: '/rebirth', label: 'Rebirth', icon: 'sparkle' },
       { to: '/leaderboards', label: 'Classements', icon: 'trophy' },
       { to: '/events', label: 'Événements', icon: 'calendar' },
     ],

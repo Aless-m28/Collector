@@ -199,11 +199,11 @@ collectionRouter.get('/inventory', requireAuth, (req, res) => {
   });
 });
 
-/* ---------------- La Résistance ---------------- */
+/* ---------------- Le Rebirth ---------------- */
 
-type PurgeMode = 'duplicates' | 'purge';
+type RebirthMode = 'duplicates' | 'total';
 
-interface PurgeRow {
+interface RebirthRow {
   user_card_id: number;
   card_id: number;
   rarity: string;
@@ -214,10 +214,10 @@ interface PurgeRow {
 
 /**
  * Cards below Legendary are candidates. Favorites and cards on sale are always kept.
- * "duplicates" keeps one copy of each card, "purge" discards every copy below Legendary.
+ * "duplicates" keeps one copy of each card, "total" dissolves every copy below Legendary.
  */
-function resistancePlan(userId: number, mode: PurgeMode) {
-  const rows = all<PurgeRow>(
+function rebirthPlan(userId: number, mode: RebirthMode) {
+  const rows = all<RebirthRow>(
     `SELECT uc.id AS user_card_id, uc.card_id, uc.favorite, c.rarity, c.value, l.id AS listing_id
      FROM user_cards uc JOIN cards c ON c.id = uc.card_id
      LEFT JOIN market_listings l ON l.user_card_id = uc.id AND l.status = 'active'
@@ -226,18 +226,18 @@ function resistancePlan(userId: number, mode: PurgeMode) {
     userId,
   );
   const free = rows.filter((row) => !row.favorite && !row.listing_id);
-  const groups = new Map<number, PurgeRow[]>();
+  const groups = new Map<number, RebirthRow[]>();
   for (const row of free) {
     const list = groups.get(row.card_id) ?? [];
     list.push(row);
     groups.set(row.card_id, list);
   }
-  const discard: PurgeRow[] = [];
+  const discard: RebirthRow[] = [];
   for (const list of groups.values()) {
-    if (mode === 'purge') discard.push(...list);
+    if (mode === 'total') discard.push(...list);
     else if (list.length > 1) discard.push(...list.slice(1));
   }
-  const ratio = mode === 'purge' ? 0.5 : 0.35;
+  const ratio = mode === 'total' ? 0.5 : 0.35;
   const payout = (value: number) => Math.max(5, Math.round((value * ratio) / 5) * 5);
   return {
     mode,
@@ -250,7 +250,7 @@ function resistancePlan(userId: number, mode: PurgeMode) {
   };
 }
 
-function resistanceSummary(plan: ReturnType<typeof resistancePlan>) {
+function rebirthSummary(plan: ReturnType<typeof rebirthPlan>) {
   return {
     mode: plan.mode,
     copies: plan.copies,
@@ -261,27 +261,27 @@ function resistanceSummary(plan: ReturnType<typeof resistancePlan>) {
   };
 }
 
-collectionRouter.get('/resistance/preview', requireAuth, (req, res) => {
+collectionRouter.get('/rebirth/preview', requireAuth, (req, res) => {
   const userId = req.user!.id;
-  const duplicates = resistancePlan(userId, 'duplicates');
-  const purge = resistancePlan(userId, 'purge');
+  const duplicates = rebirthPlan(userId, 'duplicates');
+  const total = rebirthPlan(userId, 'total');
   res.json({
-    duplicates: resistanceSummary(duplicates),
-    purge: resistanceSummary(purge),
+    duplicates: rebirthSummary(duplicates),
+    total: rebirthSummary(total),
     totalBelowLegendary: duplicates.remaining + duplicates.copies,
   });
 });
 
-collectionRouter.post('/resistance/apply', requireAuth, (req, res) => {
-  const mode: PurgeMode = req.body?.mode === 'purge' ? 'purge' : 'duplicates';
-  if (mode === 'purge' && req.body?.confirm !== 'RESISTANCE') {
-    res.status(400).json({ error: 'Confirmation requise pour la purge totale.' });
+collectionRouter.post('/rebirth/apply', requireAuth, (req, res) => {
+  const mode: RebirthMode = req.body?.mode === 'total' ? 'total' : 'duplicates';
+  if (mode === 'total' && req.body?.confirm !== 'REBIRTH') {
+    res.status(400).json({ error: 'Confirmation requise pour le Rebirth total.' });
     return;
   }
   const userId = req.user!.id;
-  const plan = resistancePlan(userId, mode);
+  const plan = rebirthPlan(userId, mode);
   if (plan.copies === 0) {
-    res.status(400).json({ error: mode === 'purge' ? 'Aucune carte sous Légendaire à défausser.' : 'Aucun doublon sous Légendaire à défausser.' });
+    res.status(400).json({ error: mode === 'total' ? 'Aucune carte sous Légendaire à dissoudre.' : 'Aucun doublon sous Légendaire à dissoudre.' });
     return;
   }
   tx(() => {
@@ -293,21 +293,21 @@ collectionRouter.post('/resistance/apply', requireAuth, (req, res) => {
       );
     }
     run(
-      'INSERT INTO resistance_purges (user_id, copies, coins, created_at) VALUES (?,?,?,?)',
+      'INSERT INTO rebirths (user_id, copies, coins, created_at) VALUES (?,?,?,?)',
       userId, plan.copies, plan.coins, now(),
     );
     credit(
-      userId, plan.coins, 0, 'resistance',
-      mode === 'purge'
-        ? `Résistance totale — ${plan.copies} cartes défaussées`
-        : `Doublons défaussés — ${plan.copies} cartes`,
+      userId, plan.coins, 0, 'rebirth',
+      mode === 'total'
+        ? `Rebirth total — ${plan.copies} cartes dissoutes`
+        : `Rebirth des doublons — ${plan.copies} cartes`,
     );
   });
   addXp(userId, Math.min(500, 20 + plan.copies * 2));
-  bumpMissions(userId, 'purge_cards', plan.copies);
-  bumpMissions(userId, 'resistance_runs', 1);
+  bumpMissions(userId, 'rebirth_cards', plan.copies);
+  bumpMissions(userId, 'rebirth_runs', 1);
   checkAchievements(userId);
-  notify(userId, 'resistance', `La Résistance a défaussé ${plan.copies} cartes. +${plan.coins} coins.`);
-  logActivity(userId, 'resistance', `a défaussé ${plan.copies} cartes via la Résistance`, { mode, coins: plan.coins });
+  notify(userId, 'rebirth', `Le Rebirth a dissous ${plan.copies} cartes. +${plan.coins} coins.`);
+  logActivity(userId, 'rebirth', `a dissous ${plan.copies} cartes via le Rebirth`, { mode, coins: plan.coins });
   res.json({ mode, copies: plan.copies, coins: plan.coins, remaining: plan.remaining, protectedCount: plan.protectedCount });
 });

@@ -77,7 +77,7 @@ const MISSIONS: {
   { code: 'w_epic', title: 'Chasse aux éclats', description: 'Obtenir 5 cartes Epic ou supérieures.', scope: 'weekly', metric: 'epic_pull', target: 5, coins: 600, gems: 8, xp: 120, difficulty: 2, sort: 13 },
   { code: 'w_trade', title: 'Échange de mondes', description: 'Conclure un échange entre joueurs.', scope: 'weekly', metric: 'trade', target: 1, coins: 500, gems: 8, xp: 100, difficulty: 2, sort: 14 },
   { code: 'w_complete', title: 'Univers complet', description: 'Compléter une collection cette semaine.', scope: 'weekly', metric: 'complete_work', target: 1, coins: 1200, gems: 25, xp: 250, difficulty: 4, sort: 15 },
-  { code: 'w_purge', title: 'Purge hebdomadaire', description: 'Défausser 40 cartes via la Résistance.', scope: 'weekly', metric: 'purge_cards', target: 40, coins: 700, gems: 10, xp: 140, difficulty: 2, sort: 16 },
+  { code: 'w_rebirth', title: 'Rebirth hebdomadaire', description: 'Dissoudre 40 cartes via le Rebirth.', scope: 'weekly', metric: 'rebirth_cards', target: 40, coins: 700, gems: 10, xp: 140, difficulty: 2, sort: 16 },
   { code: 'w_free', title: 'Aube régulière', description: 'Ouvrir 5 sceaux gratuits cette semaine.', scope: 'weekly', metric: 'free_pack', target: 5, coins: 500, gems: 8, xp: 100, difficulty: 2, sort: 17 },
   // Mensuelles : les plus dures, les meilleures récompenses.
   { code: 'm_free', title: 'Enfant de l’aube', description: 'Ouvrir 20 sceaux gratuits ce mois.', scope: 'monthly', metric: 'free_pack', target: 20, coins: 3000, gems: 40, xp: 600, difficulty: 2, sort: 18 },
@@ -86,7 +86,7 @@ const MISSIONS: {
   { code: 'm_epic', title: 'Chasse aux éclats', description: 'Obtenir 30 cartes Epic ou supérieures ce mois.', scope: 'monthly', metric: 'epic_pull', target: 30, coins: 4500, gems: 60, xp: 950, difficulty: 3, sort: 21 },
   { code: 'm_complete', title: 'Cartographe du mois', description: 'Compléter 3 collections ce mois.', scope: 'monthly', metric: 'complete_work', target: 3, coins: 8000, gems: 120, xp: 1800, difficulty: 4, sort: 22 },
   { code: 'm_sell', title: 'Le grand marché', description: 'Vendre 15 cartes sur le marché ce mois.', scope: 'monthly', metric: 'market_sell', target: 15, coins: 5200, gems: 65, xp: 1000, difficulty: 3, sort: 23 },
-  { code: 'm_purge', title: 'La Résistance', description: 'Défausser 150 cartes ce mois.', scope: 'monthly', metric: 'purge_cards', target: 150, coins: 4800, gems: 70, xp: 1000, difficulty: 3, sort: 24 },
+  { code: 'm_rebirth', title: 'Le grand Rebirth', description: 'Dissoudre 150 cartes ce mois.', scope: 'monthly', metric: 'rebirth_cards', target: 150, coins: 4800, gems: 70, xp: 1000, difficulty: 3, sort: 24 },
 ];
 
 const ACHIEVEMENTS: {
@@ -128,9 +128,9 @@ const ACHIEVEMENTS: {
   { code: 'free_1', title: 'Cadeau du jour', description: 'Ouvrir ton premier sceau gratuit.', metric: 'free_packs', target: 1, coins: 120, gems: 1, xp: 25, sort: 33 },
   { code: 'free_7', title: 'Aube fidèle', description: 'Ouvrir 7 sceaux gratuits.', metric: 'free_packs', target: 7, coins: 600, gems: 8, xp: 120, rarity: 'rare', sort: 34 },
   { code: 'free_30', title: 'Enfant du soleil', description: 'Ouvrir 30 sceaux gratuits.', metric: 'free_packs', target: 30, coins: 3000, gems: 35, xp: 400, rarity: 'epic', sort: 35 },
-  { code: 'resist_1', title: 'Première purge', description: 'Défausser 20 cartes via la Résistance.', metric: 'cards_purged', target: 20, coins: 400, gems: 4, xp: 80, sort: 36 },
-  { code: 'resist_100', title: 'La Résistance', description: 'Défausser 100 cartes via la Résistance.', metric: 'cards_purged', target: 100, coins: 1200, gems: 14, xp: 200, rarity: 'rare', sort: 37 },
-  { code: 'resist_1000', title: 'Cendre et or', description: 'Défausser 1 000 cartes via la Résistance.', metric: 'cards_purged', target: 1000, coins: 6000, gems: 60, xp: 800, rarity: 'legendary', sort: 38 },
+  { code: 'rebirth_1', title: 'Premier Rebirth', description: 'Dissoudre 20 cartes via le Rebirth.', metric: 'cards_reborn', target: 20, coins: 400, gems: 4, xp: 80, sort: 36 },
+  { code: 'rebirth_100', title: 'Le Rebirth', description: 'Dissoudre 100 cartes via le Rebirth.', metric: 'cards_reborn', target: 100, coins: 1200, gems: 14, xp: 200, rarity: 'rare', sort: 37 },
+  { code: 'rebirth_1000', title: 'Cendre et or', description: 'Dissoudre 1 000 cartes via le Rebirth.', metric: 'cards_reborn', target: 1000, coins: 6000, gems: 60, xp: 800, rarity: 'legendary', sort: 38 },
   { code: 'legendary_10', title: 'Or vivant', description: 'Posséder 10 cartes Légendaire ou supérieures.', metric: 'legendary_count', target: 10, coins: 1500, gems: 18, xp: 250, rarity: 'legendary', sort: 39 },
   { code: 'legendary_50', title: 'Collection d’or', description: 'Posséder 50 cartes Légendaire ou supérieures.', metric: 'legendary_count', target: 50, coins: 6000, gems: 70, xp: 900, rarity: 'mythic', sort: 40 },
   { code: 'missions_1', title: 'Premier contrat', description: 'Réclamer ta première mission.', metric: 'missions_claimed', target: 1, coins: 100, gems: 1, xp: 20, sort: 41 },
@@ -349,7 +349,7 @@ export function seedDatabase(force = false): void {
     for (const table of [
       'event_progress', 'work_completions', 'work_views', 'watchlist', 'bids', 'offers', 'market_listings',
       'price_history', 'transactions', 'trades', 'offers', 'mission_refs', 'user_missions', 'user_achievements',
-      'free_claims', 'resistance_purges', 'notifications', 'activity', 'friends', 'sessions', 'booster_opens', 'pity', 'user_cards',
+      'free_claims', 'rebirths', 'notifications', 'activity', 'friends', 'sessions', 'booster_opens', 'pity', 'user_cards',
       'serial_counters', 'cards', 'characters', 'works', 'boosters', 'events', 'missions', 'achievements',
       'ledger', 'users',
     ]) {
