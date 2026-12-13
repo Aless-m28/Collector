@@ -140,7 +140,7 @@ Les autres collectionneurs de démonstration (`Orion`, `Nyx`, `Kitsune`, `Sable`
 ### Boosters
 
 - Boosters Anime, Manga, Gaming, Multivers et boosters d'événement.
-- **Sceau de l'Aube** gratuit une fois par jour et par compte, sans coins ni gems.
+- **Sceau de l'Aube** gratuit toutes les 10 minutes et par compte, sans coins ni gems.
 - Probabilités affichées, pity Légendaire+/Mythic+, prix en coins ou gems.
 - Résultat **calculé, débité et enregistré côté serveur avant l'animation**.
 - Ouverture 3D du paquet, déchirure, particules, lumières, sons WebAudio.

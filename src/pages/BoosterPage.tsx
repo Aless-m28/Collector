@@ -21,6 +21,7 @@ export default function BoosterPage() {
   const [opening, setOpening] = useState<PackOpening | null>(null);
   const [currency, setCurrency] = useState<'coins' | 'gems'>('coins');
   const [busy, setBusy] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const lastSlug = useRef<string>('');
 
   const booster = useMemo(() => boosters?.find((item) => item.slug === slug), [boosters, slug]);
@@ -48,11 +49,18 @@ export default function BoosterPage() {
     };
   }, [setMusicMood]);
 
+  // Ticks while a free booster cooldown is running, so the button unlocks on time.
+  useEffect(() => {
+    if (!booster?.freeNextAt) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [booster?.freeNextAt]);
+
   async function openBoost() {
     if (!booster || phase !== 'idle' || busy) return;
     const free = (booster.freePerDay ?? 0) > 0;
-    if (free && booster.freeAvailable === false) {
-      toast('Sceau gratuit déjà ouvert aujourd’hui. Reviens demain.', 'error');
+    if (free && booster.freeAvailable === false && !freeWaitOver) {
+      toast('Sceau gratuit pas encore disponible.', 'error');
       play('error');
       return;
     }
@@ -101,7 +109,12 @@ export default function BoosterPage() {
   const threshold = pity?.threshold ?? 30;
   const remaining = Math.max(0, threshold - counter);
   const isFree = (booster.freePerDay ?? 0) > 0;
-  const freeAvailable = !isFree || booster.freeAvailable !== false;
+  const freeSecondsLeft = booster.freeNextAt
+    ? Math.max(0, Math.ceil((new Date(booster.freeNextAt).getTime() - nowMs) / 1000))
+    : 0;
+  const freeWaitOver = freeSecondsLeft === 0;
+  const freeWait = `${Math.floor(freeSecondsLeft / 60)}:${String(freeSecondsLeft % 60).padStart(2, '0')}`;
+  const freeAvailable = !isFree || (booster.freeAvailable !== false && freeWaitOver);
   const coinAffordable = booster.priceCoins === 0 ? false : (user?.coins ?? 0) >= booster.priceCoins;
   const gemAffordable = booster.priceGems === 0 ? false : (user?.gems ?? 0) >= booster.priceGems;
   const canOpen = isFree ? freeAvailable : currency === 'coins' ? coinAffordable : gemAffordable;
@@ -126,7 +139,7 @@ export default function BoosterPage() {
               <div className="row" style={{ gap: 8, marginTop: 16, marginBottom: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
                 {isFree && (
                   <span className="btn btn-ghost" style={{ pointerEvents: 'none', color: 'var(--gold-soft)' }}>
-                    <Icon name="sparkle" size={15} /> Gratuit · 1 par jour
+                    <Icon name="sparkle" size={15} /> Gratuit · toutes les {booster.freeCooldownMin ?? 10} min
                   </span>
                 )}
                 {booster.priceCoins > 0 && (
@@ -148,7 +161,9 @@ export default function BoosterPage() {
               </div>
               {isFree && !freeAvailable && (
                 <p className="tiny" style={{ color: '#ffd28a', marginTop: 8 }}>
-                  Ton sceau gratuit du jour est déjà ouvert. Reviens demain pour le prochain.
+                  {booster.freeNextAt
+                    ? `Prochain sceau gratuit dans ${freeWait}.`
+                    : 'Ton sceau gratuit n’est pas encore disponible.'}
                 </p>
               )}
               {!coinAffordable && currency === 'coins' && booster.priceCoins > 0 && (

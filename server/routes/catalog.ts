@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { all, get, now, run } from '../db';
 import { CARD_COLUMNS, CARD_FROM, mapCard } from '../queries';
-import { bumpMissions, dateKey, workProgress } from '../economy';
+import { bumpMissions, freeClaimState, workProgress } from '../economy';
 import { requireAuth } from '../auth';
 import { RARITIES } from '../../shared/config';
 import type { Work, Character } from '../../shared/types';
@@ -327,28 +327,33 @@ catalogRouter.get('/boosters', (req, res) => {
      FROM boosters b LEFT JOIN works w ON w.id = b.featured_work_id
      WHERE b.active = 1 ORDER BY b.sort_order`,
   );
-  const freeClaims = req.user
-    ? new Set(all<{ booster_id: number }>('SELECT booster_id FROM free_claims WHERE user_id = ? AND day_key = ?', req.user.id, dateKey()).map((row) => row.booster_id))
-    : new Set<number>();
-  res.json(rows.map((b) => ({
-    id: b.id,
-    slug: b.slug,
-    name: b.name,
-    category: b.category,
-    description: b.description,
-    priceCoins: b.price_coins,
-    priceGems: b.price_gems,
-    cardsPerPack: b.cards_per_pack,
-    odds: JSON.parse(b.odds_json),
-    art: b.art,
-    active: b.active === 1,
-    limitedUntil: b.limited_until,
-    packCount: Number(b.pack_count ?? 0),
-    freePerDay: Number(b.free_per_day ?? 0),
-    freeAvailable: Number(b.free_per_day ?? 0) > 0 && !freeClaims.has(b.id),
-    featuredWork: b.featured_slug ? { slug: b.featured_slug, name: b.featured_name } : null,
-    eventId: b.event_id,
-  })));
+
+  res.json(rows.map((b) => {
+    const free = req.user
+      ? freeClaimState(req.user.id, b.id, Number(b.free_per_day ?? 0), Number(b.free_cooldown_min ?? 0))
+      : { available: true, nextAt: null };
+    return {
+      id: b.id,
+      slug: b.slug,
+      name: b.name,
+      category: b.category,
+      description: b.description,
+      priceCoins: b.price_coins,
+      priceGems: b.price_gems,
+      cardsPerPack: b.cards_per_pack,
+      odds: JSON.parse(b.odds_json),
+      art: b.art,
+      active: b.active === 1,
+      limitedUntil: b.limited_until,
+      packCount: Number(b.pack_count ?? 0),
+      freePerDay: Number(b.free_per_day ?? 0),
+      freeCooldownMin: Number(b.free_cooldown_min ?? 0),
+      freeAvailable: free.available,
+      freeNextAt: free.nextAt,
+      featuredWork: b.featured_slug ? { slug: b.featured_slug, name: b.featured_name } : null,
+      eventId: b.event_id,
+    };
+  }));
 });
 
 catalogRouter.get('/rarities', (_req, res) => {

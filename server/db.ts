@@ -176,7 +176,8 @@ export function initSchema(): void {
     featured_work_id INTEGER REFERENCES works(id) ON DELETE SET NULL,
     event_id INTEGER,
     sort_order INTEGER NOT NULL DEFAULT 0,
-    free_per_day INTEGER NOT NULL DEFAULT 0
+    free_per_day INTEGER NOT NULL DEFAULT 0,
+    free_cooldown_min INTEGER NOT NULL DEFAULT 0
   );
 
   CREATE TABLE IF NOT EXISTS booster_opens (
@@ -442,6 +443,7 @@ function ensureColumn(table: string, column: string, definition: string): void {
 /** Migrate a database built before free packs, monthly quests and the Rebirth system. */
 function migrate(): void {
   ensureColumn('boosters', 'free_per_day', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn('boosters', 'free_cooldown_min', 'INTEGER NOT NULL DEFAULT 0');
   ensureColumn('missions', 'difficulty', 'INTEGER NOT NULL DEFAULT 1');
   // Rename the old Resistance table and its mission/achievement codes once.
   try {

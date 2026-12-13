@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { all, get, now, run, tx } from '../db';
 import { requireAuth, rateLimit } from '../auth';
-import { addXp, bumpEvent, bumpMissions, checkAchievements, credit, dateKey, debit, logActivity } from '../economy';
+import { addXp, bumpEvent, bumpMissions, checkAchievements, credit, dateKey, debit, freeClaimState, logActivity } from '../economy';
 import { CARD_COLUMNS, CARD_FROM, mapCard } from '../queries';
 import type { PackCardResult, Rarity } from '../../shared/types';
 
@@ -78,8 +78,11 @@ boosterRouter.post('/boosters/:slug/open', requireAuth, rateLimit('booster', 30,
     res.status(400).json({ error: 'Ce booster limité est terminé.' });
     return;
   }
-  // A free booster carries no price: it opens once per day, for every player.
-  const isFree = Number(booster.free_per_day ?? 0) > 0;
+  // A free booster carries no price: it opens on a cooldown (or once per day), for every player.
+  const freeState = freeClaimState(
+    userId, booster.id, Number(booster.free_per_day ?? 0), Number(booster.free_cooldown_min ?? 0),
+  );
+  const isFree = freeState.free;
   const currency = req.body?.currency === 'gems' ? 'gems' : 'coins';
   const costCoins = isFree ? 0 : currency === 'coins' ? booster.price_coins : 0;
   const costGems = isFree ? 0 : currency === 'gems' ? booster.price_gems : 0;
@@ -91,8 +94,15 @@ boosterRouter.post('/boosters/:slug/open', requireAuth, rateLimit('booster', 30,
     res.status(400).json({ error: 'Ce booster n’a pas de prix configuré.' });
     return;
   }
-  if (isFree && get('SELECT 1 AS x FROM free_claims WHERE user_id = ? AND booster_id = ? AND day_key = ?', userId, booster.id, dateKey())) {
-    res.status(400).json({ error: 'Sceau gratuit déjà ouvert aujourd’hui. Reviens demain.' });
+  if (isFree && !freeState.available) {
+    const minutes = freeState.nextAt
+      ? Math.max(1, Math.ceil((new Date(freeState.nextAt).getTime() - Date.now()) / 60_000))
+      : 0;
+    res.status(400).json({
+      error: freeState.cooldownMinutes > 0
+        ? `Sceau gratuit déjà ouvert. Reviens dans ${minutes} min.`
+        : 'Sceau gratuit déjà ouvert aujourd’hui. Reviens demain.',
+    });
     return;
   }
   const pool = poolFor(booster);
@@ -122,11 +132,16 @@ boosterRouter.post('/boosters/:slug/open', requireAuth, rateLimit('booster', 30,
   // All draws are computed server-side inside one transaction; the client only receives the result.
   const result = tx(() => {
     if (isFree) {
-      const claim = run(
-        'INSERT OR IGNORE INTO free_claims (user_id, booster_id, day_key, claimed_at) VALUES (?,?,?,?)',
-        userId, booster.id, dateKey(), now(),
+      const check = freeClaimState(
+        userId, booster.id, Number(booster.free_per_day ?? 0), Number(booster.free_cooldown_min ?? 0),
       );
-      if (claim.changes === 0) throw Object.assign(new Error('Sceau gratuit déjà ouvert aujourd’hui.'), { status: 400 });
+      if (!check.available) throw Object.assign(new Error('Sceau gratuit pas encore disponible.'), { status: 400 });
+      const claimedAt = now();
+      const slot = `${dateKey()}#${claimedAt}#${Math.random().toString(36).slice(2, 8)}`;
+      run(
+        'INSERT INTO free_claims (user_id, booster_id, day_key, claimed_at) VALUES (?,?,?,?)',
+        userId, booster.id, slot, claimedAt,
+      );
     } else if (!debit(userId, costCoins, costGems, 'booster', `Ouverture ${booster.name}`)) {
       throw Object.assign(new Error('Paiement refusé'), { status: 400 });
     }

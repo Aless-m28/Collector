@@ -59,15 +59,17 @@ export default function ShopPage() {
             <div className="row" style={{ gap: 12 }}>
               <span className="feed-icon" style={{ color: 'var(--gold)', borderColor: 'rgba(212,175,55,.45)' }}><Icon name="sparkle" size={16} /></span>
               <div>
-                <div className="eyebrow">Cadeau quotidien</div>
+                <div className="eyebrow">Cadeau gratuit</div>
                 <div className="display" style={{ fontSize: 22 }}>{freeBooster.name}</div>
                 <p className="small muted" style={{ marginTop: 3 }}>
-                  {freeBooster.cardsPerPack} cartes offertes chaque jour, sans coins ni gems.
+                  {freeBooster.cardsPerPack} cartes offertes toutes les {freeBooster.freeCooldownMin ?? 10} minutes, sans coins ni gems.
                 </p>
               </div>
             </div>
             <span className="tag" style={{ color: 'var(--gold-soft)', borderColor: 'rgba(212,175,55,.4)' }}>
-              {freeBooster.freeAvailable === false ? 'Déjà ouvert aujourd’hui' : 'Gratuit · disponible'}
+              {freeBooster.freeAvailable === false
+                ? `Disponible dans ${Math.max(1, Math.ceil(((freeBooster.freeNextAt ? new Date(freeBooster.freeNextAt).getTime() : Date.now()) - Date.now()) / 60000))} min`
+                : 'Gratuit · disponible'}
             </span>
           </div>
         </Link>
@@ -106,7 +108,7 @@ export default function ShopPage() {
               <div className="booster-price" style={{ marginTop: 14 }}>
                 <div className="row" style={{ gap: 10 }}>
                   {(booster.freePerDay ?? 0) > 0 ? (
-                    <span className="price-pill"><Icon name="sparkle" size={12} style={{ color: 'var(--gold)' }} />Gratuit · 1/jour</span>
+                    <span className="price-pill"><Icon name="sparkle" size={12} style={{ color: 'var(--gold)' }} />Gratuit · 1/{booster.freeCooldownMin ?? 10} min</span>
                   ) : (
                     <>
                       {booster.priceCoins > 0 && <span className="price-pill"><span className="coin">◈</span>{booster.priceCoins.toLocaleString('fr-FR')}</span>}

@@ -67,6 +67,44 @@ export function dateKey(date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
+export interface FreeClaimState {
+  free: boolean;
+  available: boolean;
+  nextAt: string | null;
+  cooldownMinutes: number;
+}
+
+/**
+ * Free boosters use a rolling cooldown when `freeCooldownMin` is set, otherwise one open per day.
+ * The last claim time is read from `free_claims`.
+ */
+export function freeClaimState(
+  userId: number,
+  boosterId: number,
+  freePerDay: number,
+  cooldownMinutes: number,
+): FreeClaimState {
+  if (freePerDay <= 0 && cooldownMinutes <= 0) {
+    return { free: false, available: false, nextAt: null, cooldownMinutes: 0 };
+  }
+  if (cooldownMinutes > 0) {
+    const last = get<{ claimed_at: string }>(
+      'SELECT claimed_at FROM free_claims WHERE user_id = ? AND booster_id = ? ORDER BY claimed_at DESC LIMIT 1',
+      userId, boosterId,
+    );
+    const nextMs = last ? new Date(last.claimed_at).getTime() + cooldownMinutes * 60_000 : 0;
+    if (nextMs > Date.now()) {
+      return { free: true, available: false, nextAt: new Date(nextMs).toISOString(), cooldownMinutes };
+    }
+    return { free: true, available: true, nextAt: null, cooldownMinutes };
+  }
+  const claimed = get(
+    'SELECT 1 AS x FROM free_claims WHERE user_id = ? AND booster_id = ? AND day_key = ?',
+    userId, boosterId, dateKey(),
+  );
+  return { free: true, available: !claimed, nextAt: null, cooldownMinutes: 0 };
+}
+
 export function weekKey(date = new Date()): string {
   const tmp = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
   const day = tmp.getUTCDay() || 7;

@@ -21,6 +21,8 @@ interface BoosterDef {
   sort: number;
   /** Opens offered without cost, once per day, when above 0. */
   freePerDay?: number;
+  /** Minutes between two free opens. Takes priority over the daily limit. */
+  freeCooldownMin?: number;
 }
 
 const BASE_ODDS: Record<string, number> = {
@@ -44,7 +46,7 @@ const EVENT_ODDS: Record<string, number> = {
 };
 
 const BOOSTERS: BoosterDef[] = [
-  { slug: 'sceau-aube', name: "Sceau de l'Aube", category: 'free', description: "Le cadeau du jour : cinq cartes offertes, sans dépenser un seul coin. Un sceau par jour, à l'aube.", priceCoins: 0, priceGems: 0, cardsPerPack: 5, odds: BASE_ODDS, art: 'multiverse', sort: 0, freePerDay: 1 },
+  { slug: 'sceau-aube', name: "Sceau de l'Aube", category: 'free', description: "Cinq cartes offertes, sans dépenser un seul coin. Un sceau gratuit toutes les 10 minutes.", priceCoins: 0, priceGems: 0, cardsPerPack: 5, odds: BASE_ODDS, art: 'multiverse', sort: 0, freePerDay: 1, freeCooldownMin: 10 },
   { slug: 'anime-sceau', name: 'Sceau Anime', category: 'anime', description: "L'essence des grands anime, scellée dans cinq cartes. Une porte vers les mondes animés.", priceCoins: 450, priceGems: 12, cardsPerPack: 5, odds: BASE_ODDS, art: 'anime', sort: 1 },
   { slug: 'manga-encre', name: 'Encre & Légende', category: 'manga', description: 'Le trait noir et l’or du manga. Chaque page cache une relique.', priceCoins: 420, priceGems: 12, cardsPerPack: 5, odds: BASE_ODDS, art: 'manga', sort: 2 },
   { slug: 'nexus-gaming', name: 'Nexus Gaming', category: 'gaming', description: 'Des mondes jouables aux réalités infinies. Le pack des univers vidéoludiques.', priceCoins: 480, priceGems: 12, cardsPerPack: 5, odds: BASE_ODDS, art: 'gaming', sort: 3 },
@@ -63,7 +65,7 @@ const MISSIONS: {
   // Quotidiennes : faciles, récompenses modestes.
   { code: 'd_login', title: 'Rituel quotidien', description: 'Récupérer la récompense journalière.', scope: 'daily', metric: 'daily_claim', target: 1, coins: 120, gems: 0, xp: 20, difficulty: 1, sort: 1 },
   { code: 'd_packs', title: 'Trois sceaux', description: 'Ouvrir 3 boosters.', scope: 'daily', metric: 'open_pack', target: 3, coins: 180, gems: 0, xp: 30, difficulty: 2, sort: 2 },
-  { code: 'd_free', title: 'Sceau de l’aube', description: 'Ouvrir le booster gratuit du jour.', scope: 'daily', metric: 'free_pack', target: 1, coins: 80, gems: 0, xp: 15, difficulty: 1, sort: 3 },
+  { code: 'd_free', title: 'Sceau de l’aube', description: 'Ouvrir un sceau gratuit.', scope: 'daily', metric: 'free_pack', target: 1, coins: 80, gems: 0, xp: 15, difficulty: 1, sort: 3 },
   { code: 'd_epic', title: 'Éclat rare', description: 'Obtenir une carte Epic ou supérieure.', scope: 'daily', metric: 'epic_pull', target: 1, coins: 150, gems: 5, xp: 35, difficulty: 2, sort: 4 },
   { code: 'd_buy', title: 'Marché vivant', description: 'Acheter une carte sur le marché.', scope: 'daily', metric: 'market_buy', target: 1, coins: 220, gems: 0, xp: 30, difficulty: 2, sort: 5 },
   { code: 'd_list', title: 'Offre au monde', description: 'Mettre une carte en vente.', scope: 'daily', metric: 'market_list', target: 1, coins: 120, gems: 2, xp: 20, difficulty: 1, sort: 6 },
@@ -252,12 +254,12 @@ function insertSeedWork(work: (typeof SEED_WORKS)[number], workSlug: string, cre
 function insertBooster(booster: BoosterDef, featuredId: number | null, eventId: number | null): void {
   run(
     `INSERT INTO boosters (slug, name, category, description, price_coins, price_gems, cards_per_pack,
-      odds_json, art, active, limited_until, featured_work_id, event_id, sort_order, free_per_day)
-     VALUES (?,?,?,?,?,?,?,?,?,1,?,?,?,?,?)`,
+      odds_json, art, active, limited_until, featured_work_id, event_id, sort_order, free_per_day, free_cooldown_min)
+     VALUES (?,?,?,?,?,?,?,?,?,1,?,?,?,?,?,?)`,
     booster.slug, booster.name, booster.category, booster.description, booster.priceCoins, booster.priceGems,
     booster.cardsPerPack, JSON.stringify(booster.odds), booster.art,
     eventId ? new Date(Date.now() + 14 * 86400000).toISOString() : null,
-    featuredId, eventId, booster.sort, booster.freePerDay ?? 0,
+    featuredId, eventId, booster.sort, booster.freePerDay ?? 0, booster.freeCooldownMin ?? 0,
   );
 }
 
@@ -309,7 +311,10 @@ export function syncProgression(): void {
     for (const booster of BOOSTERS) {
       const existing = get<{ id: number }>('SELECT id FROM boosters WHERE slug = ?', booster.slug);
       if (existing) {
-        run('UPDATE boosters SET free_per_day = ? WHERE id = ?', booster.freePerDay ?? 0, existing.id);
+        run(
+          'UPDATE boosters SET description = ?, free_per_day = ?, free_cooldown_min = ? WHERE id = ?',
+          booster.description, booster.freePerDay ?? 0, booster.freeCooldownMin ?? 0, existing.id,
+        );
         continue;
       }
       const eventId = booster.eventSlug

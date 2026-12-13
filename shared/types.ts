@@ -162,7 +162,11 @@ export interface Booster {
   packCount: number;
   /** Daily free opens for this booster, 0 when it is paid only. */
   freePerDay?: number;
+  /** Minutes between two free opens. Takes priority over the daily limit. */
+  freeCooldownMin?: number;
   freeAvailable?: boolean;
+  /** ISO time of the next free open when the cooldown is running. */
+  freeNextAt?: string | null;
   featuredWork?: { slug: string; name: string } | null;
 }
 
