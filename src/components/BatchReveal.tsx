@@ -62,6 +62,11 @@ export function BatchReveal({ batch, onClose, onAgain, canRepeat, busy }: {
   );
   const totalValue = useMemo(() => cards.reduce((sum, entry) => sum + entry.item.card.value, 0), [cards]);
   const newCount = cards.filter((entry) => entry.item.isNew).length;
+  // The summary shows the rarest cards first.
+  const summaryCards = useMemo(
+    () => [...cards].sort((a, b) => RARITIES.indexOf(b.item.card.rarity) - RARITIES.indexOf(a.item.card.rarity)),
+    [cards],
+  );
 
   useEffect(() => {
     if (phase !== 'cards' || !revealed) return;
@@ -139,7 +144,7 @@ export function BatchReveal({ batch, onClose, onAgain, canRepeat, busy }: {
               <div className="stat"><div className="k">Valeur indicative</div><div className="v gold">{formatNumber(totalValue)}</div></div>
             </div>
             <div className="grid-cards dense" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(120px, 100%), 1fr))', gap: 10 }}>
-              {cards.map((entry) => (
+              {summaryCards.map((entry) => (
                 <CardTile
                   key={entry.item.userCardId}
                   card={entry.item.card}

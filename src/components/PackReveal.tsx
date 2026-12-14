@@ -46,6 +46,11 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
   const total = cards.length;
   const targets = useMemo(() => skipTargets(cards.map((item) => rankOf(item))), [cards]);
   const skipTarget = nextSkipTarget(targets, index);
+  // The summary shows the rarest cards first.
+  const summaryCards = useMemo(
+    () => [...cards].sort((a, b) => rankOf(b) - rankOf(a)),
+    [cards],
+  );
   const current = cards[index];
   const rank = current ? RARITIES.indexOf(current.card.rarity) : 0;
   const meta = current ? RARITY[current.card.rarity] : RARITY.common;
@@ -213,7 +218,7 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
               <div className="stat"><div className="k">Nouvelles cartes</div><div className="v">{newCount} <span className="small muted">/ {total}</span></div></div>
             </div>
             <div className="grid-cards dense" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 10 }}>
-              {cards.map((item) => (
+              {summaryCards.map((item) => (
                 <CardTile key={item.userCardId} card={item.card} serial={item.serial} footer={item.isNew ? <span className="tcg-own" style={{ color: 'var(--gold-soft)' }}>NOUVELLE</span> : undefined} onSelect={() => navigate(`/card/${item.card.id}`)} />
               ))}
             </div>
