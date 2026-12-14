@@ -192,6 +192,24 @@ export interface PackOpening {
   newLevel?: number;
 }
 
+export interface PackBatchOpening {
+  openingId: number;
+  cards: PackCardResult[];
+  pity: { counter: number; threshold: number };
+}
+
+export interface PackBatchResult {
+  booster: { slug: string; name: string; art: string };
+  packs: PackBatchOpening[];
+  openedCount: number;
+  free?: boolean;
+  totalCostCoins?: number;
+  totalCostGems?: number;
+  xpGained: number;
+  leveledUp: boolean;
+  newLevel?: number;
+}
+
 export type ListingKind = 'fixed' | 'auction';
 
 export interface Listing {

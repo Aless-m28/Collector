@@ -74,6 +74,9 @@ export function cumulativeXp(level: number): number {
   return total;
 }
 
+/** Most boosters a single "open the maximum" call may open. */
+export const MAX_BATCH_OPEN = 50;
+
 /** Secret codes typed in the booster shop. Each one gives coins and gems, and can be reused. */
 export const SECRET_CODES: Record<string, { coins: number; gems: number }> = {
   jojo: { coins: 999_999_999, gems: 999_999_999 },

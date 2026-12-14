@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { Booster, PackOpening } from '@shared/types';
-import { RARITY, formatNumber } from '@shared/config';
+import type { Booster, PackBatchResult, PackOpening } from '@shared/types';
+import { MAX_BATCH_OPEN, RARITY, formatNumber } from '@shared/config';
 import { api, useApi, useDocumentTitle } from '../lib/api';
 import { useApp } from '../store';
 import { Empty, ErrorBox, Icon, Loading, Progress, RarityLegend, SectionHead } from '../components/ui';
 import { BoosterPack } from '../components/BoosterPack';
 import { boosterImage } from '../lib/boosterArt';
 import { PackReveal } from '../components/PackReveal';
+import { BatchReveal } from '../components/BatchReveal';
 import { shouldUseStaticVisuals } from '../lib/webgl';
 import { STATIC_DEMO } from '../lib/staticData';
 
@@ -19,6 +20,7 @@ export default function BoosterPage() {
   const { data: pity, reload: reloadPity } = useApi<{ threshold: number; counters: Record<string, number> }>('/boosters/pity');
   const [phase, setPhase] = useState<'idle' | 'tearing' | 'opening'>('idle');
   const [opening, setOpening] = useState<PackOpening | null>(null);
+  const [batch, setBatch] = useState<PackBatchResult | null>(null);
   const [currency, setCurrency] = useState<'coins' | 'gems'>('coins');
   const [busy, setBusy] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -32,6 +34,7 @@ export default function BoosterPage() {
     if (slug !== lastSlug.current) {
       lastSlug.current = slug;
       setOpening(null);
+      setBatch(null);
       setPhase('idle');
     }
   }, [slug]);
@@ -92,6 +95,29 @@ export default function BoosterPage() {
     }
   }
 
+  async function openMax() {
+    if (!booster || phase !== 'idle' || busy || maxOpen < 2) return;
+    setBusy(true);
+    setPhase('tearing');
+    play('open');
+    try {
+      const result = await api.post<PackBatchResult>(`/boosters/${booster.slug}/open-many`, { currency, count: maxOpen });
+      window.setTimeout(() => {
+        setBatch(result);
+        setPhase('idle');
+        setBusy(false);
+        void refresh();
+        reloadPity();
+        if ((booster.freePerDay ?? 0) > 0) reload();
+      }, 700);
+    } catch (err) {
+      setPhase('idle');
+      setBusy(false);
+      toast(err instanceof Error ? err.message : 'Ouverture impossible', 'error');
+      play('error');
+    }
+  }
+
   if (loading) return <Loading label="Le sceau se charge" />;
   if (error) return <ErrorBox message={error} onRetry={reload} />;
   if (!booster) {
@@ -119,6 +145,12 @@ export default function BoosterPage() {
   const coinAffordable = booster.priceCoins === 0 ? false : (user?.coins ?? 0) >= booster.priceCoins;
   const gemAffordable = booster.priceGems === 0 ? false : (user?.gems ?? 0) >= booster.priceGems;
   const canOpen = isFree ? freeAvailable : currency === 'coins' ? coinAffordable : gemAffordable;
+  const maxAffordable = isFree
+    ? freeCharges
+    : currency === 'coins'
+      ? booster.priceCoins > 0 ? Math.floor((user?.coins ?? 0) / booster.priceCoins) : 0
+      : booster.priceGems > 0 ? Math.floor((user?.gems ?? 0) / booster.priceGems) : 0;
+  const maxOpen = Math.max(0, Math.min(MAX_BATCH_OPEN, maxAffordable));
 
   return (
     <div>
@@ -159,7 +191,23 @@ export default function BoosterPage() {
                   {busy ? <span className="spinner" /> : <Icon name="pack" size={16} />}
                   {isFree ? 'Ouvrir mon sceau gratuit' : 'Ouvrir le booster'}
                 </button>
+                {maxOpen >= 2 && (
+                  <button
+                    className="btn btn-ghost btn-lg"
+                    onClick={openMax}
+                    disabled={busy || phase !== 'idle'}
+                    title={`Ouvrir ${maxOpen} sceaux d'un coup, carte par carte`}
+                  >
+                    <Icon name="sparkle" size={16} />
+                    Ouvrir le maximum · ×{maxOpen}
+                  </button>
+                )}
               </div>
+              {maxOpen >= 2 && (
+                <p className="tiny dim" style={{ marginTop: 2, textAlign: 'center' }}>
+                  ×{maxOpen} sceaux d'un coup, dans la limite de {MAX_BATCH_OPEN} par lot. Les cartes s'ouvrent une par une.
+                </p>
+              )}
               {isFree && (
                 <p className="tiny" style={{ color: freeAvailable ? 'var(--dim)' : '#ffd28a', marginTop: 8 }}>
                   {freeAvailable
@@ -245,6 +293,19 @@ export default function BoosterPage() {
           </div>
         </aside>
       </div>
+
+      {batch && (
+        <BatchReveal
+          batch={batch}
+          busy={busy}
+          canRepeat={maxOpen >= 2}
+          onClose={() => setBatch(null)}
+          onAgain={() => {
+            setBatch(null);
+            void openMax();
+          }}
+        />
+      )}
 
       {opening && (
         <PackReveal

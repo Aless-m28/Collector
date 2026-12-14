@@ -1,7 +1,7 @@
 import type {
-  Achievement, Booster, Card, CollectionStats, Listing, Mission, PackCardResult, PackOpening, Rarity, User, WorkCompletion,
+  Achievement, Booster, Card, CollectionStats, Listing, Mission, PackBatchResult, PackCardResult, PackOpening, Rarity, User, WorkCompletion,
 } from '@shared/types';
-import { RARITIES, SECRET_CODES, levelFromXp } from '@shared/config';
+import { MAX_BATCH_OPEN, RARITIES, SECRET_CODES, levelFromXp } from '@shared/config';
 import type { StaticData } from './staticData';
 
 /**
@@ -820,6 +820,98 @@ function parseBody(init?: RequestInit): any {
   }
 }
 
+/** Draw one pack, pay it and update the pity counter. Used by the single and the batch route. */
+function soloDrawPack(
+  state: SoloState,
+  def: SoloBoosterDef,
+  data: StaticData,
+  currency: 'coins' | 'gems',
+): { draws: PackCardResult[]; xpGained: number; leveledUp: boolean; level: number; free: boolean } {
+  const slug = def.slug;
+  const free = isFreeBooster(def);
+  if (free) {
+    const bank = freeBankState(state);
+    if (bank.whole < 1) {
+      const minutes = bank.nextAt
+        ? Math.max(1, Math.ceil((new Date(bank.nextAt).getTime() - Date.now()) / 60000))
+        : FREE_COOLDOWN_MIN;
+      fail(`Aucun sceau gratuit en réserve. Le prochain arrive dans ${minutes} min.`);
+    }
+    if (!consumeFreeCharge(state)) fail(`Aucun sceau gratuit en réserve. Le prochain arrive dans ${FREE_COOLDOWN_MIN} min.`);
+    state.freeClaims += 1;
+  } else {
+    const costCoins = currency === 'coins' ? def.priceCoins : 0;
+    const costGems = currency === 'gems' ? def.priceGems : 0;
+    if (currency === 'gems' && def.priceGems <= 0) fail('Ce booster ne s’achète pas en gems.');
+    if (state.coins < costCoins) fail('Coins insuffisants.');
+    if (state.gems < costGems) fail('Gems insuffisants.');
+    state.coins -= costCoins;
+    state.gems -= costGems;
+  }
+  const pool = boosterPool(def, state, data);
+  if (pool.length === 0) fail('Ce booster est momentanément vide.');
+  const byRarity = new Map<Rarity, Card[]>();
+  for (const card of pool) {
+    const list = byRarity.get(card.rarity) ?? [];
+    list.push(card);
+    byRarity.set(card.rarity, list);
+  }
+  const counter = state.pity[slug] ?? 0;
+  const pityForced = counter + 1 >= PITY_THRESHOLD;
+  const draws: PackCardResult[] = [];
+  for (let index = 0; index < def.cardsPerPack; index += 1) {
+    let rarity = pickRarity(def.odds);
+    if (index === def.cardsPerPack - 1 && rank(rarity) < 2) rarity = 'rare';
+    if (pityForced && index === def.cardsPerPack - 1) rarity = 'mythic';
+    let candidates = byRarity.get(rarity) ?? [];
+    let fallback = rank(rarity);
+    while (candidates.length === 0 && fallback > 0) {
+      fallback -= 1;
+      candidates = byRarity.get(RARITY_ORDER[fallback]) ?? [];
+    }
+    if (candidates.length === 0) continue;
+    const card = candidates[Math.floor(Math.random() * candidates.length)];
+    let serial: number | null = null;
+    if (card.serialMax !== null) {
+      const issued = state.serialIssued[card.id] ?? 0;
+      if (issued >= card.serialMax) continue;
+      serial = issued + 1;
+      state.serialIssued[card.id] = serial;
+    }
+    const isNew = !state.copies.some((copy) => copy.cardId === card.id);
+    const copy = addCopy(state, card.id, 'booster', serial);
+    draws.push({ userCardId: copy.userCardId, serial, isNew, card: cardWithOwner(card, copy) });
+  }
+  const best = draws.reduce((max, draw) => Math.max(max, rank(draw.card.rarity)), 0);
+  state.pity[slug] = best >= 4 ? 0 : counter + 1;
+  state.packCounts[slug] = (state.packCounts[slug] ?? 0) + 1;
+  bumpCounter(state, 'open_pack', 1);
+  if (free) bumpCounter(state, 'free_pack', 1);
+  const epicPlus = draws.filter((draw) => rank(draw.card.rarity) >= 3).length;
+  if (epicPlus > 0) bumpCounter(state, 'epic_pull', epicPlus);
+  const freshCards = draws.filter((draw) => draw.isNew).length;
+  if (freshCards > 0) bumpCounter(state, 'new_card', freshCards);
+  const xpGained = draws.reduce((sum, draw) => sum + 8 + rank(draw.card.rarity) * 5, 0);
+  const progression = addXp(state, xpGained);
+  return { draws, xpGained, leveledUp: progression.leveledUp, level: progression.level, free };
+}
+
+/** How many packs the request may open: the asked count, the wallet and the batch cap. */
+function soloAllowedCount(state: SoloState, def: SoloBoosterDef, currency: 'coins' | 'gems', requested: number): number {
+  let count = Math.max(1, Math.min(MAX_BATCH_OPEN, Math.floor(requested) || 1));
+  if (isFreeBooster(def)) {
+    const bank = freeBankState(state);
+    if (bank.whole < 1) fail(`Aucun sceau gratuit en réserve. Le prochain arrive dans ${FREE_COOLDOWN_MIN} min.`);
+    return Math.min(count, bank.whole);
+  }
+  const price = currency === 'coins' ? def.priceCoins : def.priceGems;
+  if (price <= 0) fail(currency === 'coins' ? 'Ce booster ne s’achète pas en coins.' : 'Ce booster ne s’achète pas en gems.');
+  const balance = currency === 'coins' ? state.coins : state.gems;
+  const affordable = Math.floor(balance / price);
+  if (affordable < 1) fail(currency === 'coins' ? 'Coins insuffisants.' : 'Gems insuffisants.');
+  return Math.min(count, affordable);
+}
+
 export function soloRequest(pathname: string, search: URLSearchParams, init: RequestInit | undefined, data: StaticData): SoloRequestResult {
   const method = (init?.method ?? 'GET').toUpperCase();
   const state = loadState();
@@ -850,91 +942,61 @@ export function soloRequest(pathname: string, search: URLSearchParams, init: Req
 
   const openMatch = pathname.match(/^\/boosters\/([^/]+)\/open$/);
   if (openMatch && method === 'POST') {
-    const slug = decodeURIComponent(openMatch[1]);
-    const def = BOOSTERS.find((entry) => entry.slug === slug);
+    const def = BOOSTERS.find((entry) => entry.slug === decodeURIComponent(openMatch[1]));
     if (!def) fail('Booster introuvable', 404);
-    const body = parseBody(init);
-    const free = isFreeBooster(def);
-    const currency = body.currency === 'gems' ? 'gems' : 'coins';
-    const costCoins = free ? 0 : currency === 'coins' ? def.priceCoins : 0;
-    const costGems = free ? 0 : currency === 'gems' ? def.priceGems : 0;
-    if (free) {
-      const bank = freeBankState(state);
-      if (bank.whole < 1) {
-        const minutes = bank.nextAt
-          ? Math.max(1, Math.ceil((new Date(bank.nextAt).getTime() - Date.now()) / 60000))
-          : FREE_COOLDOWN_MIN;
-        fail(`Aucun sceau gratuit en réserve. Le prochain arrive dans ${minutes} min.`);
-      }
-    } else {
-      if (currency === 'gems' && def.priceGems <= 0) fail('Ce booster ne s’achète pas en gems.');
-      if (state.coins < costCoins) fail('Coins insuffisants.');
-      if (state.gems < costGems) fail('Gems insuffisants.');
-    }
-    const pool = boosterPool(def, state, data);
-    if (pool.length === 0) fail('Ce booster est momentanément vide.');
-    const byRarity = new Map<Rarity, Card[]>();
-    for (const card of pool) {
-      const list = byRarity.get(card.rarity) ?? [];
-      list.push(card);
-      byRarity.set(card.rarity, list);
-    }
-    if (free) {
-      if (!consumeFreeCharge(state)) fail(`Aucun sceau gratuit en réserve. Le prochain arrive dans ${FREE_COOLDOWN_MIN} min.`);
-      state.freeClaims += 1;
-    } else {
-      state.coins -= costCoins;
-      state.gems -= costGems;
-    }
-    const counter = state.pity[slug] ?? 0;
-    const pityForced = counter + 1 >= PITY_THRESHOLD;
-    const draws: PackCardResult[] = [];
-    for (let index = 0; index < def.cardsPerPack; index += 1) {
-      let rarity = pickRarity(def.odds);
-      if (index === def.cardsPerPack - 1 && rank(rarity) < 2) rarity = 'rare';
-      if (pityForced && index === def.cardsPerPack - 1) rarity = 'mythic';
-      let candidates = byRarity.get(rarity) ?? [];
-      let fallback = rank(rarity);
-      while (candidates.length === 0 && fallback > 0) {
-        fallback -= 1;
-        candidates = byRarity.get(RARITY_ORDER[fallback]) ?? [];
-      }
-      if (candidates.length === 0) continue;
-      const card = candidates[Math.floor(Math.random() * candidates.length)];
-      let serial: number | null = null;
-      if (card.serialMax !== null) {
-        const issued = state.serialIssued[card.id] ?? 0;
-        if (issued >= card.serialMax) continue;
-        serial = issued + 1;
-        state.serialIssued[card.id] = serial;
-      }
-      const isNew = !state.copies.some((copy) => copy.cardId === card.id);
-      const copy = addCopy(state, card.id, 'booster', serial);
-      draws.push({ userCardId: copy.userCardId, serial, isNew, card: cardWithOwner(card, copy) });
-    }
-    const best = draws.reduce((max, draw) => Math.max(max, rank(draw.card.rarity)), 0);
-    state.pity[slug] = best >= 4 ? 0 : counter + 1;
-    state.packCounts[slug] = (state.packCounts[slug] ?? 0) + 1;
-    bumpCounter(state, 'open_pack', 1);
-    if (free) bumpCounter(state, 'free_pack', 1);
-    const epicPlus = draws.filter((draw) => rank(draw.card.rarity) >= 3).length;
-    if (epicPlus > 0) bumpCounter(state, 'epic_pull', epicPlus);
-    const freshCards = draws.filter((draw) => draw.isNew).length;
-    if (freshCards > 0) bumpCounter(state, 'new_card', freshCards);
-    const xpGained = draws.reduce((sum, draw) => sum + 8 + rank(draw.card.rarity) * 5, 0);
-    const progression = addXp(state, xpGained);
+    const currency = parseBody(init).currency === 'gems' ? 'gems' : 'coins';
+    const pack = soloDrawPack(state, def, data, currency);
     saveState(state);
     const opening: PackOpening = {
-      openingId: state.packCounts[slug],
+      openingId: state.packCounts[def.slug],
       booster: { slug: def.slug, name: def.name, art: def.art },
-      cards: draws,
-      pity: { counter: state.pity[slug], threshold: PITY_THRESHOLD },
-      free,
-      xpGained,
-      leveledUp: progression.leveledUp,
-      newLevel: progression.level,
+      cards: pack.draws,
+      pity: { counter: state.pity[def.slug], threshold: PITY_THRESHOLD },
+      free: pack.free,
+      xpGained: pack.xpGained,
+      leveledUp: pack.leveledUp,
+      newLevel: pack.level,
     };
     return { handled: true, value: opening };
+  }
+
+  const openManyMatch = pathname.match(/^\/boosters\/([^/]+)\/open-many$/);
+  if (openManyMatch && method === 'POST') {
+    const def = BOOSTERS.find((entry) => entry.slug === decodeURIComponent(openManyMatch[1]));
+    if (!def) fail('Booster introuvable', 404);
+    const body = parseBody(init);
+    const currency = body.currency === 'gems' ? 'gems' : 'coins';
+    const count = soloAllowedCount(state, def, currency, Number(body.count ?? 1));
+    const priceCoins = isFreeBooster(def) ? 0 : currency === 'coins' ? def.priceCoins : 0;
+    const priceGems = isFreeBooster(def) ? 0 : currency === 'gems' ? def.priceGems : 0;
+    const packs: PackBatchResult['packs'] = [];
+    let xpGained = 0;
+    let leveledUp = false;
+    let level = 1;
+    for (let index = 0; index < count; index += 1) {
+      const pack = soloDrawPack(state, def, data, currency);
+      xpGained += pack.xpGained;
+      leveledUp = leveledUp || pack.leveledUp;
+      level = pack.level;
+      packs.push({
+        openingId: state.packCounts[def.slug],
+        cards: pack.draws,
+        pity: { counter: state.pity[def.slug], threshold: PITY_THRESHOLD },
+      });
+    }
+    saveState(state);
+    const result: PackBatchResult = {
+      booster: { slug: def.slug, name: def.name, art: def.art },
+      packs,
+      openedCount: packs.length,
+      free: isFreeBooster(def),
+      totalCostCoins: priceCoins * packs.length,
+      totalCostGems: priceGems * packs.length,
+      xpGained,
+      leveledUp,
+      newLevel: level,
+    };
+    return { handled: true, value: result };
   }
 
   if (pathname === '/collection/stats' && method === 'GET') {
