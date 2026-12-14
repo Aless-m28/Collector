@@ -212,13 +212,21 @@ function insertSeedWork(work: (typeof SEED_WORKS)[number], workSlug: string, cre
   ).lastId;
 
   let cardCount = 0;
+  const seenCharacters = new Set<string>();
   work.characters.forEach((character, index) => {
+    const key = character.name.trim().toLowerCase();
+    if (!key || seenCharacters.has(key)) return;
+    seenCharacters.add(key);
     const characterPalette = paletteFor(workData.slug + character.name, work.palette && index % 3 === 0 ? work.palette : undefined);
+    let characterSlug = slugify(`${workData.slug}-${character.name}`);
+    if (get('SELECT 1 AS x FROM characters WHERE slug = ?', characterSlug)) {
+      characterSlug = `${characterSlug.slice(0, 68)}-${index}`;
+    }
     const characterId = run(
       `INSERT INTO characters (slug, name, work_id, role, description, popularity,
         palette_primary, palette_secondary, palette_accent, glyph, sort_order, created_at)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-      slugify(`${workData.slug}-${character.name}`), character.name, workId, character.role,
+      characterSlug, character.name, workId, character.role,
       character.description, character.popularity, characterPalette.primary, characterPalette.secondary,
       characterPalette.accent, glyphFor(character.name), index, createdAt,
     ).lastId;
@@ -376,11 +384,11 @@ export function seedDatabase(force = false): void {
     const events = [
       {
         slug: 'eclipse-du-multivers', name: 'Éclipse du Multivers', banner: 'eclipse', theme: '#7c5cff',
-        description: "Une éclipse traverse chaque dimension. Des cartes exclusives apparaissent, numérotées et éphémères. Ouvre les Sceaux Éclipse avant la fin du cycle.",
+        description: "Une éclipse traverse chaque dimension. Ouvre les Sceaux Éclipse avant la fin du cycle : le tirage puise dans tout le catalogue.",
         works: [...allWorks].sort((a, b) => b.popularity - a.popularity).slice(0, 3),
         rewardTitle: 'Ombre Éclipsée', days: 14, objectives: [
           { id: 'open5', label: 'Ouvrir 5 Sceaux Éclipse', target: 5, rewardGems: 12 },
-          { id: 'find8', label: 'Trouver 8 cartes Éclipse', target: 8, rewardGems: 20 },
+          { id: 'find8', label: 'Trouver 8 cartes pendant l’Éclipse', target: 8, rewardGems: 20 },
           { id: 'epic2', label: 'Trouver 2 cartes Epic+ Éclipse', target: 2, rewardGems: 30 },
         ],
       },
@@ -407,10 +415,8 @@ export function seedDatabase(force = false): void {
     ];
 
     const eventIds: Record<string, number> = {};
-    const rarities: Rarity[] = ['rare', 'rare', 'epic', 'epic', 'epic', 'legendary', 'legendary', 'mythic', 'mythic', 'ancient', 'divine', 'secret'];
-    const variants: Variant[] = ['limited', 'gold', 'limited', 'rainbow', 'special', 'limited', 'gold', 'rainbow', 'special', 'limited', 'rainbow', 'animated'];
-    let rarityIndex = 0;
 
+    // Events no longer create extra copies of a character: every character keeps one card.
     for (const event of events) {
       const eventId = run(
         `INSERT INTO events (slug, name, description, starts_at, ends_at, banner, theme, reward_title, objectives_json, active)
@@ -419,23 +425,6 @@ export function seedDatabase(force = false): void {
         event.banner, event.theme, event.rewardTitle, JSON.stringify(event.objectives),
       ).lastId;
       eventIds[event.slug] = eventId;
-      for (const work of event.works) {
-        const characters = all<any>('SELECT id, name, description, popularity FROM characters WHERE work_id = ? ORDER BY popularity DESC LIMIT 5', work.id);
-        for (const character of characters) {
-          const rarity = rarities[rarityIndex % rarities.length];
-          const variant = variants[rarityIndex % variants.length];
-          rarityIndex += 1;
-          const artSeed = `event:${event.slug}:${work.slug}:${character.name}`;
-          const value = valueFor(rarity, variant, character.popularity + 5, artSeed);
-          run(
-            `INSERT INTO cards (work_id, character_id, name, description, rarity, variant, edition, serial_max,
-              base_value, value, art_seed, template, event_id, created_at)
-             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-            work.id, character.id, `${character.name} · ${event.name.split(' ')[0]}`, character.description,
-            rarity, variant, `${event.name} — Édition limitée`, 150, value, value, artSeed, 'event', eventId, createdAt,
-          );
-        }
-      }
     }
 
     // ---- Boosters ----

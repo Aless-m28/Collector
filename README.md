@@ -20,9 +20,9 @@ Le projet est en état de démonstration complète : il se lance, se seed et fon
 
 ## Aperçu
 
-- **117 univers** : 54 anime, 9 mangas, 54 jeux vidéo.
-- **1 065 personnages** reliés à leur œuvre, avec leurs formes/transformations quand elles sont documentées.
-- **5 123 cartes** générées à partir du catalogue : raretés, éditions, variantes, valeur indicative et numéros de série.
+- **145 univers** : 67 anime, 10 mangas, 68 jeux vidéo.
+- **6 469 personnages** reliés à leur œuvre, chacun avec **une seule carte de base**.
+- **6 614 cartes** : une seule par personnage, plus un key visual par univers.
 - **7 comptes** seedés : 1 administrateur et 6 collectionneurs de démonstration.
 - Marché pré-rempli par les comptes de démonstration ; chaque transaction de démonstration est une vraie écriture en base.
 
@@ -171,7 +171,7 @@ Les autres collectionneurs de démonstration (`Orion`, `Nyx`, `Kitsune`, `Sable`
 - Récompense quotidienne, missions journalières, hebdomadaires et mensuelles, succès, récompenses de niveau et de collection.
 - Chaque mission porte un palier de difficulté (Facile, Moyenne, Difficile, Extrême) et plus la quête est dure, plus les coins, gems et XP sont élevés.
 - XP, niveaux, titres, objectifs de collection.
-- Événements temporaires avec boosters et cartes exclusives, défis et récompenses.
+- Événements temporaires avec boosters dédiés, objectifs, classement et récompenses.
 - Classements : valeur, nombre de cartes, Divines & Secrets, collections terminées, niveau, activité marché, anime, gaming.
 
 ### Social et administration
@@ -188,6 +188,7 @@ Les autres collectionneurs de démonstration (`Orion`, `Nyx`, `Kitsune`, `Sable`
 - Bande originale synthétisée en WebAudio (nappes, basse, cloches) : aucune ambiance téléchargée, l’intensité suit l’écran (accueil, boosters, révélations).
 - Cinématique d’introduction au premier passage, cartes-titres plein écran pour les révélations Mythic et plus, transitions de page et fond animé.
 - Illustrations procédurales uniques pour chaque carte et chaque personnage.
+- Transitions de portail entre les pages, arrivée animée des cartes, halo animé sur les hautes raretés et cinématique plein écran quand un univers est complété.
 
 ### Performance
 
@@ -231,7 +232,8 @@ public/
 Les entités principales sont reliées en base : `works` → `characters` → `cards` → `user_cards`, avec `users`, `sessions`, `boosters`, `events`, `listings`, `bids`, `offers`, `trades`, `transactions`, `missions`, `achievements` et `notifications`.
 
 - Ajouter un univers ou un personnage via l'administration crée les relations nécessaires.
-- Les cartes sont générées à partir d'archétypes (Origine, Éveil, Ascension, Forme Ultime, Apothéose, Secret) et de la popularité du personnage ; les milliers de cartes supplémentaires ne demandent aucune modification du frontend.
+- Chaque personnage donne **une seule carte**. La rareté découle de sa popularité éditoriale (Common pour un PNJ mineur, Secret pour une icône), et la finition (Standard, Holo, Full Art, Gold, Rainbow, Special, Animated) découle de la rareté. Aucune variante supplémentaire n'est générée.
+- Chaque univers donne aussi un key visual unique. Ajouter des personnages dans `server/data/` ne demande aucune modification du frontend.
 - Le catalogue de départ est factuel : noms d'œuvres, personnages, formes et descriptions issus de sources publiques ; aucune donnée n'est inventée pour gonfler artificiellement les compteurs.
 - Au démarrage, `syncCatalog()` ajoute uniquement les œuvres absentes de la base. Il ne supprime ni les comptes ni les collections existantes, et ne duplique pas les cartes déjà présentes.
 - Les probabilités et les prix sont stockés en base et modifiables côté admin.
@@ -261,7 +263,7 @@ En production : servez l'application derrière HTTPS, utilisez un secret de sess
 
 - `npm run typecheck` : client et serveur sans erreur.
 - `npm run build` : build de production réussi, avec une page par fichier (environ 250 kB de JS au premier écran contre 950 kB avant le découpage).
-- `npm run build:static` : export des 5 123 cartes, 1 065 personnages et 117 univers, puis build statique réussi.
+- `npm run build:static` : export des 6 614 cartes, 6 469 personnages et 145 univers, puis build statique réussi.
 - API vérifiée : `/api/health`, seed, auth, catalogue, boosters, collection, marché, missions, événements, classements, administration.
 - Parcours navigateur vérifiés manuellement : connexion, dashboard, collection, fiche carte avec 3D, boutique, ouverture de booster et révélation, achat sur le marché.
 - Les captures et scripts de prévisualisation temporaires ne sont pas versionnés.

@@ -1241,7 +1241,7 @@ export default function AdminPage() {
             <div className="field">
               <label className="label">Formes / alias (séparés par des virgules)</label>
               <input className="input" value={characterForm.forms} onChange={(event) => setCharacterForm({ ...characterForm, forms: event.target.value })} disabled={characterForm.mode === 'edit'} />
-              <span className="form-hint">Utilisé pour nommer les variantes de cartes générées à la création.</span>
+              <span className="form-hint">Non utilisé : chaque personnage reçoit une seule carte, la rareté suit sa popularité.</span>
             </div>
             <div className="field">
               <label className="label">Illustration personnalisée (optionnelle)</label>

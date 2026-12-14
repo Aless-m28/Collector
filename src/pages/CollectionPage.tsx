@@ -5,6 +5,7 @@ import { RARITIES, RARITY, VARIANTS, VARIANT } from '@shared/config';
 import { api, useApi, useDebounced, useDocumentTitle } from '../lib/api';
 import { useApp } from '../store';
 import { CardTile } from '../components/CardTile';
+import { UniverseCinematic } from '../components/Cinematic';
 import { Empty, ErrorBox, Icon, Loading, Pagination, Progress, Stat, Tabs } from '../components/ui';
 
 interface CollectionResponse {
@@ -15,7 +16,7 @@ interface CollectionResponse {
 }
 
 export default function CollectionPage() {
-  const { toast, play, refresh } = useApp();
+  const { toast, play, refresh, user } = useApp();
   const [mode, setMode] = useState('owned');
   const [rarity, setRarity] = useState('');
   const [variant, setVariant] = useState('');
@@ -25,6 +26,7 @@ export default function CollectionPage() {
   const [sort, setSort] = useState('rarity');
   const [page, setPage] = useState(1);
   const [claiming, setClaiming] = useState<number | null>(null);
+  const [cinematic, setCinematic] = useState<{ name: string; glyph: string; color: string; gems: number } | null>(null);
   const debounced = useDebounced(q, 280);
   useDocumentTitle('Collection');
 
@@ -46,6 +48,14 @@ export default function CollectionPage() {
       const result = await api.post<{ gems: number }>(`/collection/claim/${workRow.id}`);
       toast(`« ${workRow.name} » complété · +${result.gems} gems.`, 'gold');
       play('divine');
+      if (!user?.settings?.reducedMotion) {
+        setCinematic({
+          name: workRow.name,
+          glyph: workRow.glyph || '◈',
+          color: workRow.palette?.primary ?? '#d4af37',
+          gems: result.gems,
+        });
+      }
       reloadCompletions();
       reloadStats();
       void refresh();
@@ -218,6 +228,16 @@ export default function CollectionPage() {
           {claimable.length > 0 && <span style={{ display: 'none' }}>{claimable.length}</span>}
         </aside>
       </div>
+
+      {cinematic && (
+        <UniverseCinematic
+          name={cinematic.name}
+          glyph={cinematic.glyph}
+          color={cinematic.color}
+          gems={cinematic.gems}
+          onDone={() => setCinematic(null)}
+        />
+      )}
     </div>
   );
 }

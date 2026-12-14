@@ -63,42 +63,35 @@ export function slugify(text: string): string {
     .slice(0, 80);
 }
 
-interface Archetype {
-  key: string;
-  label: string;
-  variant: Variant;
-  edition: string;
-  serialMax: number | null;
-  minimumPopularity: number;
+/**
+ * One character = one card. The rarity comes from the editorial popularity of
+ * the character: the more famous the character, the rarer the card. Minor NPCs
+ * stay Common or Uncommon, icons reach Divine or Secret.
+ */
+export function rarityForPopularity(popularity: number): Rarity {
+  if (popularity >= 98) return 'secret';
+  if (popularity >= 94) return 'divine';
+  if (popularity >= 89) return 'ancient';
+  if (popularity >= 83) return 'mythic';
+  if (popularity >= 75) return 'legendary';
+  if (popularity >= 66) return 'epic';
+  if (popularity >= 56) return 'rare';
+  if (popularity >= 42) return 'uncommon';
+  return 'common';
 }
 
-const ARCHETYPES: Archetype[] = [
-  { key: 'origin', label: 'Origine', variant: 'standard', edition: 'Core Set', serialMax: null, minimumPopularity: 0 },
-  { key: 'awakened', label: 'Éveil', variant: 'holo', edition: 'Core Set', serialMax: null, minimumPopularity: 0 },
-  { key: 'ascension', label: 'Ascension', variant: 'fullart', edition: 'Full Art', serialMax: null, minimumPopularity: 0 },
-  { key: 'ultimate', label: 'Forme Ultime', variant: 'limited', edition: 'Limited Edition', serialMax: 250, minimumPopularity: 58 },
-  { key: 'divine', label: 'Apothéose', variant: 'rainbow', edition: 'Divine Edition', serialMax: 60, minimumPopularity: 86 },
-  { key: 'secret', label: 'Secret', variant: 'animated', edition: 'Secret Edition', serialMax: 12, minimumPopularity: 95 },
-];
-
-function rarityFor(archetype: string, popularity: number): Rarity {
-  switch (archetype) {
-    case 'origin':
-      return popularity >= 80 ? 'uncommon' : 'common';
-    case 'awakened':
-      return popularity >= 72 ? 'epic' : 'rare';
-    case 'ascension':
-      return popularity >= 88 ? 'mythic' : popularity >= 56 ? 'legendary' : 'epic';
-    case 'ultimate':
-      return popularity >= 90 ? 'ancient' : popularity >= 72 ? 'mythic' : 'legendary';
-    case 'divine':
-      return 'divine';
-    case 'secret':
-      return 'secret';
-    default:
-      return 'common';
-  }
-}
+/** Finishes allowed for a single card of that rarity. */
+const VARIANTS_FOR_RARITY: Record<Rarity, Variant[]> = {
+  common: ['standard'],
+  uncommon: ['standard', 'holo'],
+  rare: ['standard', 'holo', 'fullart'],
+  epic: ['holo', 'fullart'],
+  legendary: ['fullart', 'gold'],
+  mythic: ['gold', 'rainbow'],
+  ancient: ['rainbow', 'special'],
+  divine: ['rainbow', 'animated'],
+  secret: ['special', 'animated'],
+};
 
 export function valueFor(rarity: Rarity, variant: Variant, popularity: number, seed: string): number {
   const jitter = 0.92 + (hash(seed) % 17) / 100;
@@ -106,71 +99,48 @@ export function valueFor(rarity: Rarity, variant: Variant, popularity: number, s
   return Math.max(10, Math.round(base / 5) * 5);
 }
 
-/** Expand one character into 3-6 collectible cards with real rarity variety. */
+/** One character = one single card. Rarity and finish follow the popularity. */
 export function cardsForCharacter(work: SeedWork, character: SeedCharacter): GeneratedCard[] {
   const popularity = Math.max(5, Math.min(100, character.popularity));
-  const forms = character.forms ?? [];
-  const cards: GeneratedCard[] = [];
-  for (const archetype of ARCHETYPES) {
-    if (popularity < archetype.minimumPopularity) continue;
-    const formName = forms[(hash(character.name + archetype.key) % Math.max(1, forms.length))] ?? null;
-    const formLabel = ['awakened', 'ultimate', 'divine', 'secret'].includes(archetype.key) ? formName : null;
-    const name = archetype.key === 'origin'
-      ? character.name
-      : `${character.name} · ${formLabel ?? archetype.label}`;
-    const rarity = rarityFor(archetype.key, popularity);
-    const variant: Variant = archetype.variant;
-    const artSeed = `${work.slug}:${character.name}:${archetype.key}`;
-    const description = archetype.key === 'origin'
-      ? character.description
-      : `${character.description} — ${archetype.label}${formName ? ` : ${formName}` : ''}.`;
-    cards.push({
-      name,
-      description,
-      rarity,
-      variant,
-      edition: archetype.edition,
-      serialMax: archetype.serialMax,
-      baseValue: valueFor(rarity, variant, popularity, artSeed),
-      value: valueFor(rarity, variant, popularity, artSeed),
-      artSeed,
-      template: archetype.key,
-      characterName: character.name,
-    });
-  }
-  return cards;
+  const rarity = rarityForPopularity(popularity);
+  const variants = VARIANTS_FOR_RARITY[rarity];
+  const variant = variants[hash(`${work.slug}:${character.name}`) % variants.length];
+  const artSeed = `${work.slug}:${character.name}`;
+  const value = valueFor(rarity, variant, popularity, artSeed);
+  return [{
+    name: character.name,
+    description: character.description,
+    rarity,
+    variant,
+    edition: 'Core Set',
+    serialMax: null,
+    baseValue: value,
+    value,
+    artSeed,
+    template: 'origin',
+    characterName: character.name,
+  }];
 }
 
-export const WORK_CARD_TEMPLATES = [
-  { key: 'keyvisual', label: 'Key Visual', variant: 'fullart' as Variant, edition: 'Core Set', serialMax: null },
-  { key: 'emblem', label: 'Emblème', variant: 'standard' as Variant, edition: 'Core Set', serialMax: null },
-  { key: 'anniversary', label: 'Édition Anniversaire', variant: 'gold' as Variant, edition: 'Gold Edition', serialMax: 500 },
-];
-
+/** One universe card per work: the key visual. It is not tied to a character. */
 export function cardsForWork(work: SeedWork): GeneratedCard[] {
-  return WORK_CARD_TEMPLATES.map((template, index) => {
-    const rarity: Rarity = index === 0
-      ? (work.popularity >= 88 ? 'epic' : work.popularity >= 60 ? 'rare' : 'uncommon')
-      : index === 1
-        ? (work.popularity >= 82 ? 'rare' : 'common')
-        : (work.popularity >= 90 ? 'legendary' : 'epic');
-    const archetypeRarity = rarity;
-    const artSeed = `${work.slug}::${template.key}`;
-    const value = valueFor(archetypeRarity, template.variant, work.popularity, artSeed);
-    return {
-      name: `${work.name} · ${template.label}`,
-      description: work.description,
-      rarity: archetypeRarity,
-      variant: template.variant,
-      edition: template.edition,
-      serialMax: template.serialMax,
-      baseValue: value,
-      value,
-      artSeed,
-      template: template.key,
-      characterName: null,
-    };
-  });
+  const rarity = rarityForPopularity(Math.max(5, work.popularity - 8));
+  const variant: Variant = work.popularity >= 82 ? 'fullart' : 'standard';
+  const artSeed = `${work.slug}::keyvisual`;
+  const value = valueFor(rarity, variant, work.popularity, artSeed);
+  return [{
+    name: `${work.name} · Key Visual`,
+    description: work.description,
+    rarity,
+    variant,
+    edition: 'Core Set',
+    serialMax: null,
+    baseValue: value,
+    value,
+    artSeed,
+    template: 'keyvisual',
+    characterName: null,
+  }];
 }
 
 export function kindLabel(kind: WorkKind): string {

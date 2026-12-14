@@ -1,5 +1,5 @@
 import type { CharacterRole, WorkKind } from '../../shared/types';
-import type { SeedWork } from './types';
+import type { SeedCharacter, SeedWork } from './types';
 
 export type ExtraCharacter = [name: string, role: CharacterRole, popularity: number, forms?: string[]];
 
@@ -16,6 +16,17 @@ function roleDescription(work: string, role: CharacterRole): string {
     default:
       return `Personnage secondaire de ${work}.`;
   }
+}
+
+/** Turn a compact roster row into a seed character. One card follows, in catalog.ts. */
+export function extraToCharacter(work: string, [name, role, popularity, forms]: ExtraCharacter): SeedCharacter {
+  return {
+    name,
+    role,
+    popularity,
+    description: roleDescription(work, role),
+    ...(forms ? { forms } : {}),
+  };
 }
 
 function makeWork(
@@ -37,13 +48,7 @@ function makeWork(
     genre,
     popularity,
     description,
-    characters: characters.map(([characterName, role, characterPopularity, forms]) => ({
-      name: characterName,
-      role,
-      popularity: characterPopularity,
-      description: roleDescription(name, role),
-      ...(forms ? { forms } : {}),
-    })),
+    characters: characters.map((character) => extraToCharacter(name, character)),
   };
 }
 
@@ -57,6 +62,18 @@ export function anime(
   characters: ExtraCharacter[],
 ): SeedWork {
   return makeWork('anime', slug, name, year, genre, popularity, description, characters);
+}
+
+export function manga(
+  slug: string,
+  name: string,
+  year: number,
+  genre: string,
+  popularity: number,
+  description: string,
+  characters: ExtraCharacter[],
+): SeedWork {
+  return makeWork('manga', slug, name, year, genre, popularity, description, characters);
 }
 
 export function game(

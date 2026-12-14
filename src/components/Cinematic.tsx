@@ -11,13 +11,13 @@ interface IntroBeat {
 const BEATS: IntroBeat[] = [
   {
     kicker: "L'archive des mondes",
-    title: 'Cent dix-sept univers.',
+    title: 'Cent quarante-cinq univers.',
     text: 'Anime, manga et jeux vidéo réunis dans une seule sphère de collection.',
   },
   {
-    kicker: 'Ta collection',
-    title: 'Chaque sceau cache une légende.',
-    text: '5 123 cartes dorment dans les boosters. Révèle-les une par une.',
+    kicker: 'Une carte par légende',
+    title: 'Chaque héros, une carte.',
+    text: '6 469 personnages, 6 614 cartes. Chaque sceau cache un héros.',
   },
   {
     kicker: 'Le multivers t’attend',
@@ -183,6 +183,62 @@ export function RarityCinematic({ label, name, color, onDone }: {
         <h2 className="cine-title cine-rarity-label">{label}</h2>
         <p className="cine-rarity-name">{name}</p>
         <div className="cine-line" />
+        <span className="cine-tap">Touche l’écran pour continuer</span>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/** Full-screen reward when every card of a universe is collected. */
+export function UniverseCinematic({ name, glyph, color, gems, onDone }: {
+  name: string;
+  glyph: string;
+  color: string;
+  gems: number;
+  onDone: () => void;
+}) {
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => doneRef.current(), 5200);
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' || event.key === ' ' || event.key === 'Enter') {
+        event.preventDefault();
+        doneRef.current();
+      }
+    };
+    document.addEventListener('keydown', handler);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('keydown', handler);
+      document.body.style.overflow = '';
+    };
+  }, []);
+
+  return createPortal(
+    <div
+      className="cine cine-universe"
+      style={{ ['--r' as any]: color }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Univers complété : ${name}`}
+      onClick={() => doneRef.current()}
+    >
+      <div className="cine-bars" aria-hidden="true"><i /><i /></div>
+      <div className="cine-rays" aria-hidden="true" />
+      <div className="cine-glow" aria-hidden="true" />
+      <div className="cine-shockwave" aria-hidden="true" />
+      <div className="universe-sigil" aria-hidden="true">{glyph}</div>
+      <Dust />
+      <div className="cine-inner">
+        <div className="cine-kicker">Univers complété</div>
+        <h2 className="cine-title cine-universe-name">{name}</h2>
+        <p className="cine-universe-sub">Toutes les cartes de cet univers sont dans ta collection.</p>
+        <div className="cine-line" />
+        <div className="cine-universe-reward">◇ +{gems} gems</div>
         <span className="cine-tap">Touche l’écran pour continuer</span>
       </div>
     </div>,

@@ -201,21 +201,19 @@ export default function EventDetailPage() {
             </div>
           </section>
 
-          <section className="panel panel-pad">
-            <SectionHead
-              eyebrow="Catalogue de la saison"
-              title="Cartes exclusives"
-              sub={`${(data?.cards ?? []).filter((card) => card.owned > 0).length} cartes de l’événement déjà dans ta collection.`}
-              action={<Link className="btn btn-sm btn-ghost" to="/collection">Ma collection</Link>}
-            />
-            {(data?.cards ?? []).length === 0 ? (
-              <Empty title="Cartes à venir" text="Le catalogue de cet événement est encore scellé." emblem="✧" />
-            ) : (
+          {(data?.cards ?? []).length > 0 && (
+            <section className="panel panel-pad">
+              <SectionHead
+                eyebrow="Catalogue de la saison"
+                title="Cartes de l’événement"
+                sub={`${(data?.cards ?? []).filter((card) => card.owned > 0).length} cartes de l’événement déjà dans ta collection.`}
+                action={<Link className="btn btn-sm btn-ghost" to="/collection">Ma collection</Link>}
+              />
               <div className="grid-3" style={{ gap: 10 }}>
                 {data!.cards.map((card) => <EventCardTile key={card.id} card={card} />)}
               </div>
-            )}
-          </section>
+            </section>
+          )}
         </div>
 
         <aside className="stack" style={{ gap: 20 }}>

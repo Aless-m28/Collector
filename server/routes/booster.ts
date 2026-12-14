@@ -22,8 +22,9 @@ function poolFor(booster: any): PoolCard[] {
   let filter = 'c.event_id IS NULL';
   const params: unknown[] = [];
   if (booster.event_id) {
-    filter = 'c.event_id = ?';
-    params.push(booster.event_id);
+    // Event boosters draw from the regular catalogue; they never duplicate a character card.
+    if (booster.art === 'neon') filter += " AND w.kind = 'game'";
+    else if (booster.art === 'blades') filter += " AND w.kind = 'anime'";
   } else if (booster.category === 'anime') {
     filter += " AND w.kind = 'anime'";
   } else if (booster.category === 'manga') {

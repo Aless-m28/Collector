@@ -61,8 +61,8 @@ export default function EncyclopediaPage() {
         <div className="stat-grid" style={{ marginBottom: 30 }}>
           <div className="stat"><div className="k">Univers</div><div className="v gold">{summary?.counts.works?.toLocaleString('fr-FR') ?? '—'}</div><div className="sub">Fiches complètes</div></div>
           <div className="stat"><div className="k">Personnages</div><div className="v">{summary?.counts.characters?.toLocaleString('fr-FR') ?? '—'}</div><div className="sub">Liés à leur œuvre</div></div>
-          <div className="stat"><div className="k">Cartes</div><div className="v">{summary?.counts.cards?.toLocaleString('fr-FR') ?? '—'}</div><div className="sub">Catalogue total</div></div>
-          <div className="stat"><div className="k">Éditions d’événement</div><div className="v">{summary?.counts.eventCards ?? 0}</div><div className="sub">Séries numérotées</div></div>
+          <div className="stat"><div className="k">Cartes</div><div className="v">{summary?.counts.cards?.toLocaleString('fr-FR') ?? '—'}</div><div className="sub">Une par personnage</div></div>
+          {summary && summary.counts.eventCards > 0 && <div className="stat"><div className="k">Éditions d’événement</div><div className="v">{summary.counts.eventCards}</div><div className="sub">Séries numérotées</div></div>}
         </div>
 
         <div className="grid-2" style={{ gap: 14, marginBottom: 38 }}>

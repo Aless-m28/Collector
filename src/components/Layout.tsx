@@ -146,6 +146,7 @@ export function Layout() {
         <span className="ambient-orb a" />
         <span className="ambient-orb b" />
         <span className="ambient-orb c" />
+        <div className="ambient-rays" aria-hidden="true"><i /><i /><i /></div>
         <div className="ambient-dust">
           {Array.from({ length: 18 }, (_, index) => (
             <span
@@ -160,7 +161,10 @@ export function Layout() {
           ))}
         </div>
       </div>
-      <div key={location.key} className="route-sweep" aria-hidden="true" />
+      <div key={`route-${location.key}`} className="route-transition" aria-hidden="true">
+        <span className="route-glow" />
+        <span className="route-crest"><Crest size={46} /></span>
+      </div>
       <div className="shell">
         <aside className="sidebar">
           <Link to={STATIC_DEMO ? '/shop' : '/'} className="brand">
@@ -318,7 +322,7 @@ export function Layout() {
             </div>
           </header>
 
-          <main className="page">
+          <main className="page" key={location.pathname}>
             {STATIC_DEMO && (
               <div className="notice" style={{ marginBottom: 18 }}>
                 <Icon name="info" size={15} />

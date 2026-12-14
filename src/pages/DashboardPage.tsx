@@ -6,6 +6,7 @@ import { useApi, useDocumentTitle } from '../lib/api';
 import { useApp } from '../store';
 import { api } from '../lib/api';
 import { CardTile } from '../components/CardTile';
+import { UniverseCinematic } from '../components/Cinematic';
 import { Crest, Empty, Icon, Progress, SectionHead, Stat, WorkTile } from '../components/ui';
 import { timeAgo } from '../lib/format';
 
@@ -36,6 +37,7 @@ export default function DashboardPage() {
   const { data: feed } = useApi<any[]>('/feed');
   const { data: catalog } = useApi<any>('/catalog/summary');
   const [claiming, setClaiming] = useState(false);
+  const [cinematic, setCinematic] = useState<{ name: string; glyph: string; color: string; gems: number } | null>(null);
   useDocumentTitle('Tableau de bord');
 
   const greeting = useMemo(() => {
@@ -85,6 +87,14 @@ export default function DashboardPage() {
       const result = await api.post<{ gems: number }>(`/collection/claim/${work.id}`);
       toast(`Collection « ${work.name} » complétée. +${result.gems} gems.`, 'gold');
       play('divine');
+      if (!user?.settings?.reducedMotion) {
+        setCinematic({
+          name: work.name,
+          glyph: work.glyph || '◈',
+          color: work.palette?.primary ?? '#d4af37',
+          gems: result.gems,
+        });
+      }
       void refresh();
       reload();
       reloadCompletions();
@@ -334,6 +344,16 @@ export default function DashboardPage() {
           {!loading && !data && <Empty title="Tableau indisponible" text="Recharge la page pour récupérer tes statistiques." />}
         </div>
       </div>
+
+      {cinematic && (
+        <UniverseCinematic
+          name={cinematic.name}
+          glyph={cinematic.glyph}
+          color={cinematic.color}
+          gems={cinematic.gems}
+          onDone={() => setCinematic(null)}
+        />
+      )}
     </div>
   );
 }
