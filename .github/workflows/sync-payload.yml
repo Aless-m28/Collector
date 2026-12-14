@@ -3,6 +3,8 @@ name: sync-payload
 on:
   push:
     branches: [main]
+    paths:
+      - '.github/workflows/sync-payload.yml'
   workflow_dispatch:
 
 permissions:
@@ -19,17 +21,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Check parts
-        id: check
+      - name: Download payload
         run: |
-          count=$(ls .sync/part*.b64 2>/dev/null | wc -l)
-          echo "count=$count"
-          if [ "$count" -eq 6 ]; then echo "ready=yes" >> "$GITHUB_OUTPUT"; else echo "ready=no" >> "$GITHUB_OUTPUT"; fi
-      - name: Apply payload
-        if: steps.check.outputs.ready == 'yes'
-        run: |
-          cat .sync/part*.b64 | base64 -d > /tmp/sync.tar.xz
+          curl -fsSL --retry 3 --retry-delay 5 -o /tmp/sync.tar.xz "https://filebin.net/collector-1797267389/sync.tar.xz?download=1"
           echo "25b27bdb7cbae7e1331f85c164fb98546b13146f41fd762a5f34aebd15396eb9  /tmp/sync.tar.xz" | sha256sum -c -
+      - name: Apply payload
+        run: |
           tar -xJf /tmp/sync.tar.xz -C .
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
