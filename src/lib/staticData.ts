@@ -2,6 +2,8 @@ import type { Card, Character, Rarity, User, Work } from '@shared/types';
 import { RARITIES } from '@shared/config';
 import { SOLO_START_COINS, SOLO_START_GEMS, soloRequest } from './solo';
 
+declare const __STATIC_DATA_VERSION__: string;
+
 /** True only for the GitHub Pages / file-hosted build. The normal app keeps the API. */
 export const STATIC_DEMO = import.meta.env.VITE_STATIC_DEMO === '1';
 
@@ -55,7 +57,7 @@ let dataPromise: Promise<StaticData> | null = null;
 
 function loadData(): Promise<StaticData> {
   if (!dataPromise) {
-    dataPromise = fetch(`${import.meta.env.BASE_URL}static-data.json`, { cache: 'force-cache' })
+    dataPromise = fetch(`${import.meta.env.BASE_URL}static-data.json?v=${__STATIC_DATA_VERSION__}`, { cache: 'force-cache' })
       .then((response) => {
         if (!response.ok) throw new Error('Les données statiques sont absentes. Reconstruis le site avec npm run build:static.');
         return response.json() as Promise<StaticData>;

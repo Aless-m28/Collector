@@ -5,6 +5,10 @@ import path from 'node:path';
 export default defineConfig({
   // Set VITE_BASE=/Collector/ for a GitHub Pages project site.
   base: process.env.VITE_BASE || '/',
+  // Cache-busting key for static-data.json, unique for each build.
+  define: {
+    __STATIC_DATA_VERSION__: JSON.stringify(process.env.VITE_BUILD_ID || Date.now().toString(36)),
+  },
   plugins: [react()],
   resolve: {
     alias: { '@': path.resolve(__dirname, 'src'), '@shared': path.resolve(__dirname, 'shared') },
