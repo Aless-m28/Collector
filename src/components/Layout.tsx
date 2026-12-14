@@ -46,7 +46,9 @@ const STATIC_NAV: { group: string; items: NavEntry[] }[] = [
   {
     group: "L'atelier",
     items: [
-      { to: '/boosters', label: 'Boosters', icon: 'pack', end: true },
+      { to: '/', label: 'Accueil', icon: 'home', end: true },
+      { to: '/boosters', label: 'Boosters', icon: 'pack' },
+      { to: '/forge', label: 'La Forge', icon: 'flame' },
       { to: '/market', label: 'Marketplace', icon: 'market' },
       { to: '/collection', label: 'Collection', icon: 'cards' },
       { to: '/inventory', label: 'Inventaire', icon: 'grid' },
@@ -89,9 +91,9 @@ export function Layout() {
   // The bottom bar keeps the main loop. Every other page lives in the "Plus" tab.
   const mobileItems = STATIC_DEMO
     ? [
-        { to: '/boosters', icon: 'pack', label: 'Boosters', end: true },
+        { to: '/', icon: 'home', label: 'Accueil', end: true },
+        { to: '/boosters', icon: 'pack', label: 'Boosters' },
         { to: '/missions', icon: 'target', label: 'Missions' },
-        { to: '/achievements', icon: 'star', label: 'Succès' },
         { to: '/collection', icon: 'cards', label: 'Collection' },
       ]
     : [
@@ -167,7 +169,7 @@ export function Layout() {
       </div>
       <div className="shell">
         <aside className="sidebar">
-          <Link to={STATIC_DEMO ? '/shop' : '/'} className="brand">
+          <Link to="/" className="brand">
             <Crest size={34} />
             <div>
               <div className="brand-name">COLLECTOR</div>
@@ -252,7 +254,7 @@ export function Layout() {
 
         <div className="main">
           <header className="topbar">
-            <Link to={STATIC_DEMO ? '/shop' : '/'} className="hide-mobile" aria-label="Accueil" style={{ marginRight: 4 }}>
+            <Link to="/" className="hide-mobile" aria-label="Accueil" style={{ marginRight: 4 }}>
               <Crest size={26} />
             </Link>
             <button className="topbar-search hide-mobile" onClick={() => setSearchOpen(true)}>

@@ -77,6 +77,46 @@ export function cumulativeXp(level: number): number {
 /** Most boosters a single "open the maximum" call may open. */
 export const MAX_BATCH_OPEN = 50;
 
+/** Forge: a duplicate gives these shards when it is melted. */
+export const FORGE_MELT: Record<Rarity, number> = {
+  common: 8,
+  uncommon: 16,
+  rare: 40,
+  epic: 100,
+  legendary: 250,
+  mythic: 600,
+  ancient: 1400,
+  divine: 3000,
+  secret: 6000,
+};
+
+/** Forge: a base card costs these shards to craft. */
+export const FORGE_CRAFT: Record<Rarity, number> = {
+  common: 60,
+  uncommon: 120,
+  rare: 300,
+  epic: 750,
+  legendary: 1800,
+  mythic: 4500,
+  ancient: 10000,
+  divine: 22000,
+  secret: 45000,
+};
+
+/** Seven-day daily ritual. Day 7 is the big reward, then the cycle repeats. */
+export const DAILY_REWARDS: { coins: number; gems: number }[] = [
+  { coins: 300, gems: 0 },
+  { coins: 500, gems: 0 },
+  { coins: 700, gems: 5 },
+  { coins: 900, gems: 0 },
+  { coins: 1200, gems: 8 },
+  { coins: 1600, gems: 0 },
+  { coins: 2500, gems: 25 },
+];
+
+/** Forge currency glyph, next to coins and gems. */
+export const SHARD = '✦';
+
 /** Secret codes typed in the booster shop. Each one gives coins and gems, and can be reused. */
 export const SECRET_CODES: Record<string, { coins: number; gems: number }> = {
   jojo: { coins: 999_999_999, gems: 999_999_999 },

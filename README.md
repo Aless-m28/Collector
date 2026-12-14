@@ -88,7 +88,8 @@ npm run preview:static # vérifie le build sur http://localhost:4173
 - Pages disponibles : la Boutique, les boosters, le Marché, la Collection, l'Inventaire et toute la Sphère.
 - Les boosters sont tirés localement avec les mêmes probabilités, la garantie Rare et le pity. Le marché propose des annonces de collectionneurs, des achats directs et des enchères ; les cartes de l'inventaire peuvent être mises en vente.
 - La progression est sauvegardée dans le `localStorage` du navigateur : coins, gems, cartes, numéros de série, annonces et historique. Le bouton **Réinitialiser** de la barre latérale efface la sauvegarde.
-- Cette édition est solo : pas de compte réel, pas d'échange entre joueurs, pas de missions ni de classements. La version complète reste disponible en local avec `npm run local` ou `npm run dev`.
+- Cette édition est solo : pas de compte réel, pas d'échange entre joueurs ni de classements. Les missions, succès, rituel quotidien et la Forge fonctionnent localement. La version complète reste disponible en local avec `npm run local` ou `npm run dev`.
+- L'accueil rassemble le rituel du jour, les missions prêtes, les univers presque complets, le sceau gratuit et la Forge.
 - Les images externes sont chargées directement par le navigateur ; il n'y a pas de proxy `/api/image`.
 - GitHub Pages est déployé par `.github/workflows/pages.yml` après chaque push sur `main`, à l'adresse `https://aless-m28.github.io/Collector/`. Le build utilise `VITE_BASE=/Collector/` et un routeur à ancre (`#/shop`) pour fonctionner sans règle de réécriture serveur.
 
@@ -147,6 +148,13 @@ Les autres collectionneurs de démonstration (`Orion`, `Nyx`, `Kitsune`, `Sable`
 - Révélation carte par carte, séquences renforcées pour Mythic, Ancient, Divine et Secret, résumé du butin et relance directe.
 - Fermer l'onglet pendant l'animation ne change pas le contenu du booster.
 
+### La Forge
+
+- Les doublons se fondent en **éclats** : de 8 éclats pour une Common à 6 000 pour une Secret.
+- Les éclats forgent n'importe quelle carte de base du catalogue : de 60 éclats pour une Common à 45 000 pour une Secret.
+- La première copie de chaque carte, les favoris, les cartes en vente et les éditions numérotées sont toujours protégés.
+- Fonte à l'unité ou en masse, recherche et filtres par rareté et par univers, missions et succès dédiés.
+
 ### Collection et inventaire
 
 - Galerie complète, filtres rareté/édition/catégorie/univers, recherche et tri.
@@ -168,7 +176,8 @@ Les autres collectionneurs de démonstration (`Orion`, `Nyx`, `Kitsune`, `Sable`
 ### Économie et progression
 
 - Deux monnaies : **coins** (principale) et **gems** (premium).
-- Récompense quotidienne, missions journalières, hebdomadaires et mensuelles, succès, récompenses de niveau et de collection.
+- Rituel quotidien sur 7 jours : série croissante, 25 gems au jour 7, puis le cycle recommence.
+- Missions journalières, hebdomadaires et mensuelles, succès, récompenses de niveau et de collection.
 - Chaque mission porte un palier de difficulté (Facile, Moyenne, Difficile, Extrême) et plus la quête est dure, plus les coins, gems et XP sont élevés.
 - XP, niveaux, titres, objectifs de collection.
 - Événements temporaires avec boosters dédiés, objectifs, classement et récompenses.

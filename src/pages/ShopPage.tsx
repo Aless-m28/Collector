@@ -112,6 +112,30 @@ export default function ShopPage() {
         </Link>
       )}
 
+      <Link
+        to="/forge"
+        className="panel panel-pad panel-hover"
+        style={{
+          display: 'block', marginBottom: 18,
+          borderColor: 'rgba(95,240,208,.3)',
+          background: 'linear-gradient(120deg, rgba(95,240,208,.11), rgba(10,10,15,.85) 58%)',
+        }}
+      >
+        <div className="row-between wrap" style={{ gap: 12 }}>
+          <div className="row" style={{ gap: 12 }}>
+            <span className="feed-icon" style={{ color: '#5ff0d0', borderColor: 'rgba(95,240,208,.4)' }}><Icon name="flame" size={16} /></span>
+            <div>
+              <div className="eyebrow">La Forge</div>
+              <div className="display" style={{ fontSize: 22 }}>Tes doublons valent des éclats.</div>
+              <p className="small muted" style={{ marginTop: 3 }}>
+                Fonds tes doubles, puis forge la carte précise qui manque à ta collection. Les favoris et les éditions numérotées sont protégés.
+              </p>
+            </div>
+          </div>
+          <span className="btn btn-sm btn-gold"><Icon name="flame" size={13} /> Fondre & forger</span>
+        </div>
+      </Link>
+
       <div className="filters">
         {categories.map((item) => (
           <button key={item} className={`chip ${category === item ? 'active' : ''}`} onClick={() => setCategory(item)}>

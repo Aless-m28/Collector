@@ -259,6 +259,52 @@ export interface MarketSale {
   card: { id: number; name: string; rarity: Rarity; variant: Variant; workName: string };
 }
 
+export interface ForgeGroup {
+  cardId: number;
+  name: string;
+  rarity: Rarity;
+  workName: string;
+  imageUrl: string | null;
+  /** Extra copies that can be melted, beyond the protected first copy. */
+  extra: number;
+  /** Shards from one melted copy. */
+  unit: number;
+  /** Shards from every extra copy. */
+  total: number;
+}
+
+export interface ForgeSummary {
+  shards: number;
+  meltableCount: number;
+  meltableValue: number;
+  craftableCount: number;
+  forgeCrafts: number;
+  groups: ForgeGroup[];
+}
+
+export interface ForgeCard extends Card {
+  ownedCount: number;
+  forgeCost: number;
+  affordable: boolean;
+}
+
+export interface ForgeCardList {
+  items: ForgeCard[];
+  total: number;
+  page: number;
+  pages: number;
+}
+
+export interface DailyState {
+  available: boolean;
+  streak: number;
+  day: number;
+  rewardCoins: number;
+  rewardGems: number;
+  lastClaimed: string | null;
+  rewards: { coins: number; gems: number }[];
+}
+
 export interface Mission {
   id: number;
   code: string;

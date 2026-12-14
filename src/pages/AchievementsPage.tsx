@@ -25,6 +25,9 @@ const METRIC_ICON: Record<string, string> = {
   daily_streak: 'flame',
   bids_placed: 'gavel',
   offers_made: 'swap',
+  forge_crafts: 'flame',
+  melted_cards: 'refresh',
+  shards_earned: 'sparkle',
 };
 
 export default function AchievementsPage() {

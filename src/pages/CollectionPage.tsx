@@ -105,6 +105,16 @@ export default function CollectionPage() {
             ]}
           />
 
+          {mode === 'missing' && (
+            <div className="notice" style={{ marginTop: 14 }}>
+              <Icon name="flame" size={16} style={{ flex: 'none', marginTop: 1 }} />
+              <span className="grow">
+                Une carte te manque ? La Forge peut la créer avec tes éclats, gagnés en fondant les doublons.
+              </span>
+              <Link to="/forge" className="btn btn-sm btn-gold no-wrap">Ouvrir la Forge</Link>
+            </div>
+          )}
+
           <div className="filters" style={{ marginTop: 16 }}>
             <div className="search-input">
               <Icon name="search" size={15} />

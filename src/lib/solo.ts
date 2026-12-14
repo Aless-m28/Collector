@@ -1,7 +1,7 @@
 import type {
-  Achievement, Booster, Card, CollectionStats, Listing, Mission, PackBatchResult, PackCardResult, PackOpening, Rarity, User, WorkCompletion,
+  Achievement, Booster, Card, CollectionStats, DailyState, ForgeCardList, ForgeGroup, ForgeSummary, Listing, Mission, PackBatchResult, PackCardResult, PackOpening, Rarity, User, WorkCompletion,
 } from '@shared/types';
-import { MAX_BATCH_OPEN, RARITIES, SECRET_CODES, levelFromXp } from '@shared/config';
+import { DAILY_REWARDS, FORGE_CRAFT, FORGE_MELT, MAX_BATCH_OPEN, RARITIES, SECRET_CODES, levelFromXp } from '@shared/config';
 import type { StaticData } from './staticData';
 
 /**
@@ -11,6 +11,8 @@ import type { StaticData } from './staticData';
 
 export const SOLO_START_COINS = 4500;
 export const SOLO_START_GEMS = 40;
+/** Enough shards for a first visit to the Forge to craft a Common or an Uncommon. */
+export const SOLO_START_SHARDS = 300;
 const STORAGE_KEY = 'collector_solo_v1';
 const PITY_THRESHOLD = 30;
 const FEE_RATE = 0.05;
@@ -66,6 +68,8 @@ interface SoloState {
   version: 1;
   coins: number;
   gems: number;
+  /** Forge currency, earned by melting duplicate cards. */
+  shards: number;
   xp: number;
   copies: SoloCopy[];
   pity: Record<string, number>;
@@ -90,6 +94,10 @@ interface SoloState {
   missionClaims: Record<string, boolean>;
   unlockedAchievements: Record<string, string>;
   achievementClaims: Record<string, boolean>;
+  forgeCrafts: number;
+  meltedCards: number;
+  shardsEarned: number;
+  daily: { lastClaimDay: string | null; streak: number };
 }
 
 interface SoloBoosterDef {
@@ -152,6 +160,7 @@ function freshState(): SoloState {
     version: 1,
     coins: SOLO_START_COINS,
     gems: SOLO_START_GEMS,
+    shards: SOLO_START_SHARDS,
     xp: 0,
     copies: [],
     pity: {},
@@ -173,6 +182,10 @@ function freshState(): SoloState {
     missionClaims: {},
     unlockedAchievements: {},
     achievementClaims: {},
+    forgeCrafts: 0,
+    meltedCards: 0,
+    shardsEarned: 0,
+    daily: { lastClaimDay: null, streak: 0 },
   };
 }
 
@@ -183,7 +196,8 @@ function loadState(): SoloState {
     if (raw) {
       const parsed = JSON.parse(raw) as SoloState;
       if (parsed && parsed.version === 1 && Array.isArray(parsed.copies)) {
-        memoryState = { ...freshState(), ...parsed };
+        const base = freshState();
+        memoryState = { ...base, ...parsed, daily: { ...base.daily, ...(parsed.daily ?? {}) } };
         return memoryState;
       }
     }
@@ -593,6 +607,165 @@ function completions(state: SoloState, data: StaticData): WorkCompletion[] {
     .filter((work) => work.total > 0);
 }
 
+/** Copies that can be melted: base cards only, never the first copy, favorites or listed cards. */
+function meltableCopies(state: SoloState, data: StaticData): { copy: SoloCopy; card: Card }[] {
+  const cardsById = new Map(data.cards.map((card) => [card.id, card]));
+  const listed = new Set(
+    state.listings
+      .filter((listing) => listing.status === 'active' && listing.userCardId)
+      .map((listing) => listing.userCardId as number),
+  );
+  const favoriteCards = new Set(state.favorites);
+  const seen = new Map<number, number>();
+  const out: { copy: SoloCopy; card: Card }[] = [];
+  const copies = [...state.copies].sort((a, b) => a.obtainedAt.localeCompare(b.obtainedAt) || a.userCardId - b.userCardId);
+  for (const copy of copies) {
+    if (copy.favorite || listed.has(copy.userCardId)) continue;
+    const card = cardsById.get(copy.cardId);
+    if (!card || card.serialMax !== null || favoriteCards.has(card.id)) continue;
+    const count = seen.get(card.id) ?? 0;
+    seen.set(card.id, count + 1);
+    if (count >= 1) out.push({ copy, card });
+  }
+  return out;
+}
+
+function forgeSummary(state: SoloState, data: StaticData): ForgeSummary {
+  const meltable = meltableCopies(state, data);
+  const byCard = new Map<number, ForgeGroup>();
+  for (const entry of meltable) {
+    const group = byCard.get(entry.card.id);
+    if (group) {
+      group.extra += 1;
+      group.total += FORGE_MELT[entry.card.rarity];
+    } else {
+      byCard.set(entry.card.id, {
+        cardId: entry.card.id,
+        name: entry.card.name,
+        rarity: entry.card.rarity,
+        workName: entry.card.workName,
+        imageUrl: entry.card.imageUrl,
+        extra: 1,
+        unit: FORGE_MELT[entry.card.rarity],
+        total: FORGE_MELT[entry.card.rarity],
+      });
+    }
+  }
+  const groups = [...byCard.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'fr'));
+  return {
+    shards: state.shards,
+    meltableCount: meltable.length,
+    meltableValue: meltable.reduce((sum, entry) => sum + FORGE_MELT[entry.card.rarity], 0),
+    craftableCount: data.cards.filter(baseCard).length,
+    forgeCrafts: state.forgeCrafts,
+    groups: groups.slice(0, 40),
+  };
+}
+
+function forgeCards(state: SoloState, data: StaticData, search: URLSearchParams): ForgeCardList {
+  const q = (search.get('q') ?? '').trim().toLowerCase();
+  const rarity = search.get('rarity') ?? '';
+  const kind = search.get('kind') ?? '';
+  const page = Math.max(1, Number(search.get('page') ?? 1) || 1);
+  const limit = 36;
+  const owned = new Map<number, number>();
+  for (const copy of state.copies) owned.set(copy.cardId, (owned.get(copy.cardId) ?? 0) + 1);
+  const cards = data.cards
+    .filter((card) => {
+      if (!baseCard(card)) return false;
+      if (rarity && card.rarity !== rarity) return false;
+      if (kind && card.workKind !== kind) return false;
+      if (q && !`${card.name} ${card.workName} ${card.characterName ?? ''}`.toLowerCase().includes(q)) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      const aOwned = (owned.get(a.id) ?? 0) > 0 ? 1 : 0;
+      const bOwned = (owned.get(b.id) ?? 0) > 0 ? 1 : 0;
+      // Affordable cards first, then the cards the player is missing, then the rarest.
+      const aAffordable = state.shards >= FORGE_CRAFT[a.rarity] ? 1 : 0;
+      const bAffordable = state.shards >= FORGE_CRAFT[b.rarity] ? 1 : 0;
+      return bAffordable - aAffordable || aOwned - bOwned || rank(b.rarity) - rank(a.rarity) || a.name.localeCompare(b.name, 'fr');
+    });
+  const total = cards.length;
+  const pages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(page, pages);
+  const items = cards.slice((safePage - 1) * limit, safePage * limit).map((card) => {
+    const ownedCount = owned.get(card.id) ?? 0;
+    const forgeCost = FORGE_CRAFT[card.rarity];
+    return { ...card, ownedCount, forgeCost, affordable: state.shards >= forgeCost };
+  });
+  return { items, total, page: safePage, pages };
+}
+
+function meltDuplicates(state: SoloState, data: StaticData, cardId: number | null, all: boolean): { melted: number; shards: number } {
+  const meltable = meltableCopies(state, data);
+  const selected = all ? meltable : meltable.filter((entry) => entry.card.id === cardId).slice(0, 1);
+  if (selected.length === 0) fail(cardId ? 'Aucun doublon à fondre pour cette carte.' : 'Aucun doublon à fondre.');
+  const ids = new Set(selected.map((entry) => entry.copy.userCardId));
+  const total = selected.reduce((sum, entry) => sum + FORGE_MELT[entry.card.rarity], 0);
+  state.copies = state.copies.filter((copy) => !ids.has(copy.userCardId));
+  state.shards += total;
+  state.shardsEarned += total;
+  state.meltedCards += selected.length;
+  bumpCounter(state, 'melt_card', selected.length);
+  addXp(state, selected.length * 3);
+  saveState(state);
+  return { melted: selected.length, shards: total };
+}
+
+function craftCard(state: SoloState, data: StaticData, cardId: number): { card: Card; cost: number; shards: number } {
+  const card = data.cards.find((entry) => entry.id === cardId);
+  if (!card) fail('Carte introuvable', 404);
+  if (!baseCard(card)) fail('Les cartes à série numérotée ne peuvent pas être forgées.');
+  const cost = FORGE_CRAFT[card.rarity];
+  if (state.shards < cost) fail(`Il te manque ${(cost - state.shards).toLocaleString('fr-FR')} éclats.`);
+  state.shards -= cost;
+  state.forgeCrafts += 1;
+  const copy = addCopy(state, card.id, 'forge', null);
+  bumpCounter(state, 'forge_craft', 1);
+  addXp(state, 20 + rank(card.rarity) * 8);
+  saveState(state);
+  return { card: cardWithOwner(card, copy), cost, shards: state.shards };
+}
+
+function yesterdayKey(): string {
+  const date = new Date();
+  date.setDate(date.getDate() - 1);
+  return dayKey(date);
+}
+
+function dailyView(state: SoloState): DailyState {
+  const last = state.daily.lastClaimDay;
+  const available = last !== dayKey();
+  let streak = state.daily.streak;
+  if (available && last !== yesterdayKey()) streak = 0;
+  const day = available ? (streak % 7) + 1 : ((Math.max(1, streak) - 1) % 7) + 1;
+  const reward = DAILY_REWARDS[day - 1];
+  return {
+    available,
+    streak,
+    day,
+    rewardCoins: reward.coins,
+    rewardGems: reward.gems,
+    lastClaimed: last,
+    rewards: DAILY_REWARDS,
+  };
+}
+
+function claimDailyReward(state: SoloState): { coins: number; gems: number; streak: number; day: number } {
+  const view = dailyView(state);
+  if (!view.available) fail('Récompense déjà récupérée aujourd’hui.');
+  const streak = state.daily.lastClaimDay === yesterdayKey() ? state.daily.streak + 1 : 1;
+  const day = ((streak - 1) % 7) + 1;
+  const reward = DAILY_REWARDS[day - 1];
+  state.daily = { lastClaimDay: dayKey(), streak };
+  state.coins += reward.coins;
+  state.gems += reward.gems;
+  addXp(state, 40);
+  saveState(state);
+  return { coins: reward.coins, gems: reward.gems, streak, day };
+}
+
 interface SoloMissionDef {
   id: number;
   code: string;
@@ -621,7 +794,7 @@ interface SoloAchievementDef {
   rarity: Rarity;
 }
 
-const COUNTER_METRICS = new Set(['open_pack', 'free_pack', 'epic_pull', 'new_card', 'market_buy', 'market_list']);
+const COUNTER_METRICS = new Set(['open_pack', 'free_pack', 'epic_pull', 'new_card', 'market_buy', 'market_list', 'forge_craft', 'melt_card']);
 
 const MISSIONS: SoloMissionDef[] = [
   { id: 1, code: 'd_packs', title: 'Trois sceaux', description: 'Ouvrir 3 boosters.', scope: 'daily', metric: 'open_pack', target: 3, coins: 180, gems: 0, xp: 30, difficulty: 2 },
@@ -637,6 +810,8 @@ const MISSIONS: SoloMissionDef[] = [
   { id: 11, code: 'm_packs', title: 'Moisson de sceaux', description: 'Ouvrir 60 boosters ce mois.', scope: 'monthly', metric: 'open_pack', target: 60, coins: 3000, gems: 40, xp: 600, difficulty: 3 },
   { id: 12, code: 'm_epic', title: 'Chasse aux éclats', description: 'Obtenir 20 cartes Epic ou supérieures ce mois.', scope: 'monthly', metric: 'epic_pull', target: 20, coins: 4500, gems: 60, xp: 950, difficulty: 3 },
   { id: 13, code: 'm_unique', title: 'Cartographe du mois', description: 'Posséder 120 cartes uniques.', scope: 'monthly', metric: 'unique_cards', target: 120, coins: 5200, gems: 70, xp: 1100, difficulty: 4 },
+  { id: 14, code: 'd_forge', title: 'Le marteau et l’enclume', description: 'Forger une carte à la Forge.', scope: 'daily', metric: 'forge_craft', target: 1, coins: 220, gems: 3, xp: 35, difficulty: 2 },
+  { id: 15, code: 'w_melt', title: 'Recyclage précieux', description: 'Fondre 15 doublons en éclats.', scope: 'weekly', metric: 'melt_card', target: 15, coins: 550, gems: 8, xp: 100, difficulty: 2 },
 ];
 
 const ACHIEVEMENTS: SoloAchievementDef[] = [
@@ -658,6 +833,9 @@ const ACHIEVEMENTS: SoloAchievementDef[] = [
   { id: 16, code: 'free_7', title: 'Aube fidèle', description: 'Ouvrir 7 sceaux gratuits.', metric: 'free_packs', target: 7, coins: 600, gems: 8, xp: 120, hidden: false, rarity: 'rare' },
   { id: 17, code: 'value_10k', title: 'Petite fortune', description: 'Collection d’une valeur de 10 000 coins.', metric: 'total_value', target: 10000, coins: 400, gems: 5, xp: 100, hidden: false, rarity: 'rare' },
   { id: 18, code: 'complete_1', title: 'Premier univers', description: 'Compléter une collection.', metric: 'works_completed', target: 1, coins: 800, gems: 10, xp: 200, hidden: false, rarity: 'epic' },
+  { id: 19, code: 'forge_first', title: 'Alchimiste', description: 'Forger ta première carte.', metric: 'forge_crafts', target: 1, coins: 400, gems: 4, xp: 90, hidden: false, rarity: 'rare' },
+  { id: 20, code: 'melt_25', title: 'Recycleur', description: 'Fondre 25 doublons.', metric: 'melted_cards', target: 25, coins: 600, gems: 6, xp: 120, hidden: false, rarity: 'uncommon' },
+  { id: 21, code: 'shards_5000', title: 'Fortune d’éclats', description: 'Gagner 5 000 éclats à la Forge.', metric: 'shards_earned', target: 5000, coins: 2400, gems: 28, xp: 450, hidden: false, rarity: 'epic' },
 ];
 
 function dayKey(date = new Date()): string {
@@ -746,6 +924,12 @@ function soloMetric(state: SoloState, data: StaticData, metric: string): number 
       return Object.keys(state.missionClaims).length;
     case 'achievements':
       return Object.keys(state.achievementClaims).length;
+    case 'forge_crafts':
+      return state.forgeCrafts;
+    case 'melted_cards':
+      return state.meltedCards;
+    case 'shards_earned':
+      return state.shardsEarned;
     default:
       return 0;
   }
@@ -930,6 +1114,34 @@ export function soloRequest(pathname: string, search: URLSearchParams, init: Req
     state.gems += reward.gems;
     saveState(state);
     return { handled: true, value: { coins: reward.coins, gems: reward.gems } };
+  }
+
+  if (pathname === '/economy/daily' && method === 'GET') {
+    return { handled: true, value: dailyView(state) };
+  }
+
+  if (pathname === '/economy/daily' && method === 'POST') {
+    return { handled: true, value: claimDailyReward(state) };
+  }
+
+  if (pathname === '/forge/summary' && method === 'GET') {
+    return { handled: true, value: forgeSummary(state, data) };
+  }
+
+  if (pathname === '/forge/cards' && method === 'GET') {
+    return { handled: true, value: forgeCards(state, data, search) };
+  }
+
+  if (pathname === '/forge/melt' && method === 'POST') {
+    const body = parseBody(init);
+    const cardId = body.cardId === undefined || body.cardId === null ? null : Number(body.cardId);
+    return { handled: true, value: meltDuplicates(state, data, Number.isFinite(cardId) ? cardId : null, Boolean(body.all)) };
+  }
+
+  if (pathname === '/forge/craft' && method === 'POST') {
+    const cardId = Number(parseBody(init).cardId);
+    if (!Number.isFinite(cardId)) fail('Carte invalide.');
+    return { handled: true, value: craftCard(state, data, cardId) };
   }
 
   if (pathname === '/boosters' && method === 'GET') {
