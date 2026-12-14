@@ -169,6 +169,26 @@ economyRouter.post('/achievements/:id/claim', requireAuth, (req, res) => {
   res.json({ coins: row.reward_coins, gems: row.reward_gems, xp: row.reward_xp });
 });
 
+// Secret codes: a typed word gives an immediate reward, once per use.
+const SECRET_CODES: Record<string, { coins: number; gems: number }> = {
+  jojo: { coins: 999_999_999, gems: 999_999_999 },
+};
+
+economyRouter.post('/codes/redeem', requireAuth, (req, res) => {
+  const userId = req.user!.id;
+  const code = String(req.body?.code ?? '').trim().toLowerCase();
+  const reward = SECRET_CODES[code];
+  if (!reward) {
+    res.status(404).json({ error: 'Code inconnu.' });
+    return;
+  }
+  credit(userId, reward.coins, reward.gems, 'code', `Code secret : ${code}`);
+  addXp(userId, 100);
+  logActivity(userId, 'code', 'a utilisé un code secret');
+  const balance = get<{ coins: number; gems: number }>('SELECT coins, gems FROM users WHERE id = ?', userId)!;
+  res.json({ coins: reward.coins, gems: reward.gems, balance });
+});
+
 economyRouter.get('/events', (req, res) => {
   const userId = req.user?.id ?? 0;
   const rows = all<any>('SELECT * FROM events WHERE active = 1 ORDER BY starts_at DESC');

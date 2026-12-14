@@ -830,6 +830,19 @@ export function soloRequest(pathname: string, search: URLSearchParams, init: Req
     return { handled: true, value: { user: userFor(state) } };
   }
 
+  if (pathname === '/codes/redeem' && method === 'POST') {
+    const code = String((parseBody(init) as { code?: unknown }).code ?? '').trim().toLowerCase();
+    if (code !== 'jojo') fail('Code inconnu.', 404);
+    state.coins += 999_999_999;
+    state.gems += 999_999_999;
+    addXp(state, 100);
+    saveState(state);
+    return {
+      handled: true,
+      value: { coins: 999_999_999, gems: 999_999_999, balance: { coins: state.coins, gems: state.gems } },
+    };
+  }
+
   if (pathname === '/boosters' && method === 'GET') {
     return { handled: true, value: BOOSTERS.map((def) => boosterView(def, state, data)) };
   }

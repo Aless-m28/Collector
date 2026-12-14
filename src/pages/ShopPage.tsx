@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { Booster } from '@shared/types';
 import { RARITY } from '@shared/config';
-import { useApi, useDocumentTitle } from '../lib/api';
+import { api, useApi, useDocumentTitle } from '../lib/api';
 import { useApp } from '../store';
 import { Empty, ErrorBox, Icon, Loading, RarityLegend, SectionHead } from '../components/ui';
 import { boosterImage } from '../lib/boosterArt';
@@ -14,15 +14,36 @@ const CATEGORY_LABEL: Record<string, string> = {
 };
 
 export default function ShopPage() {
-  const { user } = useApp();
+  const { user, refresh, toast, play } = useApp();
   const { data, loading, error, reload } = useApi<Booster[]>('/boosters');
   const [category, setCategory] = useState('all');
+  const [code, setCode] = useState('');
+  const [codeBusy, setCodeBusy] = useState(false);
   useDocumentTitle('Boosters');
 
   const categories = useMemo(() => {
     const set = new Set((data ?? []).map((booster) => booster.category));
     return ['all', ...Array.from(set)];
   }, [data]);
+
+  async function redeemCode(event: FormEvent) {
+    event.preventDefault();
+    const value = code.trim();
+    if (!value || codeBusy) return;
+    setCodeBusy(true);
+    try {
+      const result = await api.post<{ coins: number; gems: number }>('/codes/redeem', { code: value });
+      toast(`Code accepté · +${result.coins.toLocaleString('fr-FR')} ◈ · +${result.gems.toLocaleString('fr-FR')} ◇`, 'gold');
+      play('success');
+      setCode('');
+      await refresh();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Code refusé.', 'error');
+      play('error');
+    } finally {
+      setCodeBusy(false);
+    }
+  }
 
   const boosters = (data ?? []).filter((booster) => category === 'all' || booster.category === category);
   const freeBooster = (data ?? []).find((booster) => (booster.freePerDay ?? 0) > 0);
@@ -55,7 +76,7 @@ export default function ShopPage() {
         </div>
         <div className="row" style={{ gap: 8 }}>
           <span className="currency"><span className="coin">◈</span>{(user?.coins ?? 0).toLocaleString('fr-FR')}</span>
-          <span className="currency"><span className="gem">◇</span>{user?.gems ?? 0}</span>
+          <span className="currency"><span className="gem">◇</span>{(user?.gems ?? 0).toLocaleString('fr-FR')}</span>
         </div>
       </div>
 
@@ -173,6 +194,32 @@ export default function ShopPage() {
             Les gems s'obtiennent par les missions, les niveaux, les événements et les collections complétées — jamais par la chance.
           </p>
         </div>
+      </div>
+
+      <div className="section">
+        <SectionHead
+          eyebrow="Bonus"
+          title="Un code secret ?"
+          sub="Entre un code pour recevoir un cadeau immédiat. Chaque code peut être utilisé plusieurs fois."
+        />
+        <form className="panel panel-pad" onSubmit={(event) => void redeemCode(event)} style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <label className="grow" style={{ minWidth: 220 }}>
+            <span className="eyebrow" style={{ display: 'block', marginBottom: 6 }}>Ton code</span>
+            <input
+              className="input"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              placeholder="Écris le code ici"
+              maxLength={32}
+              autoComplete="off"
+              aria-label="Code secret"
+            />
+          </label>
+          <button className="btn btn-gold" type="submit" disabled={codeBusy || code.trim().length === 0}>
+            {codeBusy ? <span className="spinner" /> : <Icon name="sparkle" size={15} />}
+            Utiliser le code
+          </button>
+        </form>
       </div>
     </div>
   );

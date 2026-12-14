@@ -267,7 +267,7 @@ export function Layout() {
               </Link>
               <Link to="/shop" className="currency" title="Gems">
                 <span className="gem">◇</span>
-                <span>{user?.gems ?? 0}</span>
+                <span>{(user?.gems ?? 0).toLocaleString('fr-FR')}</span>
               </Link>
               <button
                 type="button"
