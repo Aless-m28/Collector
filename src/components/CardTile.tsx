@@ -65,6 +65,7 @@ export const CardTile = memo(function CardTile({ card, count, serial, dim, onSel
         <div className="tcg-art">
           <ArtImage url={card.imageUrl} fallback={art} style={{ objectPosition: 'center top' }} />
         </div>
+        <span className="tcg-shine" aria-hidden="true" />
         <div className="tcg-top">
           <span className="tcg-rarity">{rarity.label}</span>
           {serialLabel && <span className="serial-badge">#{String(serialLabel).padStart(3, '0')}{card.serialMax ? `/${card.serialMax}` : ''}</span>}
