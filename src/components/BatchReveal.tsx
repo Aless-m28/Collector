@@ -49,6 +49,9 @@ export function BatchReveal({ batch, onClose, onAgain, canRepeat, busy }: {
     [cards],
   );
   const skipTarget = nextSkipTarget(targets, cursor);
+  // Keep the thumbnail strip the same width until the last card.
+  const stripSize = Math.min(61, total);
+  const stripStart = Math.max(0, Math.min(cursor - 30, total - stripSize));
   const current = cards[cursor];
   const packCount = batch.packs.length;
   const rank = current ? RARITIES.indexOf(current.item.card.rarity) : 0;
@@ -94,10 +97,12 @@ export function BatchReveal({ batch, onClose, onAgain, canRepeat, busy }: {
     setRevealed(true);
   }
 
-  // Keep the active thumbnail visible in the strip.
+  // Keep the active thumbnail visible in the strip, without moving the page.
   useEffect(() => {
-    const active = stripRef.current?.querySelector('.reveal-mini.active');
-    if (active) active.scrollIntoView({ block: 'nearest', inline: 'center' });
+    const strip = stripRef.current;
+    const active = strip?.querySelector<HTMLElement>('.reveal-mini.active');
+    if (!strip || !active) return;
+    strip.scrollLeft = active.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2;
   }, [cursor]);
 
   useEffect(() => {
@@ -231,8 +236,8 @@ export function BatchReveal({ batch, onClose, onAgain, canRepeat, busy }: {
 
       <div className="reveal-strip" ref={stripRef}>
         <div className="reveal-strip-inner">
-        {cards.slice(Math.max(0, cursor - 30), cursor + 31).map((entry, offset) => {
-          const visibleIndex = Math.max(0, cursor - 30) + offset;
+        {cards.slice(stripStart, stripStart + stripSize).map((entry, offset) => {
+          const visibleIndex = stripStart + offset;
           const visible = visibleIndex < cursor || (visibleIndex === cursor && revealed);
           const rarity = RARITY[entry.item.card.rarity];
           return (
@@ -262,13 +267,17 @@ export function BatchReveal({ batch, onClose, onAgain, canRepeat, busy }: {
           {!revealed ? 'Révéler la carte' : cursor >= total - 1 ? 'Voir le butin' : 'Carte suivante'}
           <Icon name="arrowRight" size={16} />
         </button>
-        {skipTarget && (
+        {skipTarget ? (
           <button
             className="btn btn-ghost btn-lg reveal-skip-btn"
             onClick={() => jumpTo(skipTarget.index)}
             style={{ ['--r' as any]: RARITY[skipTarget.rarity].color }}
           >
             Passer au {SKIP_LABEL[skipTarget.rarity] ?? skipTarget.rarity} <Icon name="arrowRight" size={15} />
+          </button>
+        ) : (
+          <button className="btn btn-ghost btn-lg" onClick={() => setPhase('summary')}>
+            Tout révéler <Icon name="arrowRight" size={15} />
           </button>
         )}
       </div>

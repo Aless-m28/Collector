@@ -182,10 +182,12 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
     setRevealed(true);
   }
 
-  // Keep the active thumbnail visible in the strip.
+  // Keep the active thumbnail visible in the strip, without moving the page.
   useEffect(() => {
-    const active = stripRef.current?.querySelector('.reveal-mini.active');
-    if (active) active.scrollIntoView({ block: 'nearest', inline: 'center' });
+    const strip = stripRef.current;
+    const active = strip?.querySelector<HTMLElement>('.reveal-mini.active');
+    if (!strip || !active) return;
+    strip.scrollLeft = active.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2;
   }, [index]);
 
   // Clear a pending card change when the reveal closes.
