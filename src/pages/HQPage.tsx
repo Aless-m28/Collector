@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import type { SoloExpedition, SoloExpeditionResult, SoloExpeditionTeamCard, SoloHQView, SoloPassTier, SoloTalent } from '@shared/types';
 import { RARITY, SHARD, formatNumber } from '@shared/config';
 import { api, useApi, useDocumentTitle } from '../lib/api';
+import { cardArtSvg } from '../lib/art';
 import { useApp } from '../store';
+import { ArtImage } from '../components/ArtImage';
 import { Empty, ErrorBox, Icon, Loading, Progress, Stat, Tabs } from '../components/ui';
 
 type Tab = 'expeditions' | 'talents' | 'pass';
@@ -410,12 +412,23 @@ export default function HQPage() {
 }
 
 function CardArt({ card }: { card: SoloExpeditionTeamCard }) {
+  const art = useMemo(
+    () => cardArtSvg({
+      artSeed: card.artSeed || `card:${card.cardId}:${card.name}`,
+      palette: card.palette,
+      glyph: card.glyph,
+      workKind: card.workKind || 'anime',
+      variant: card.variant,
+      rarity: card.rarity,
+    }),
+    [card],
+  );
   return (
     <span
       className="hq-card-art"
       style={{ background: `linear-gradient(160deg, ${card.palette.primary}, ${card.palette.secondary})` }}
     >
-      {card.imageUrl ? <img src={card.imageUrl} alt="" loading="lazy" /> : <b>{card.glyph || card.name.slice(0, 1)}</b>}
+      <ArtImage url={card.imageUrl} fallback={art} alt={card.name} />
     </span>
   );
 }

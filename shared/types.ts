@@ -483,6 +483,8 @@ export interface SoloExpeditionTeamCard {
   imageUrl: string | null;
   glyph: string;
   palette: Palette;
+  artSeed: string;
+  workKind: WorkKind;
 }
 
 export interface SoloExpedition {

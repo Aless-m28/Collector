@@ -1149,6 +1149,8 @@ function expeditionView(state: SoloState, data: StaticData): SoloExpedition | nu
       imageUrl: card.imageUrl,
       glyph: card.glyph,
       palette: card.palette,
+      artSeed: card.artSeed,
+      workKind: card.workKind,
     });
   }
   return {
@@ -1264,6 +1266,8 @@ function hqRoster(state: SoloState, data: StaticData): SoloExpeditionTeamCard[] 
       imageUrl: card.imageUrl,
       glyph: card.glyph,
       palette: card.palette,
+      artSeed: card.artSeed,
+      workKind: card.workKind,
     });
     if (out.length >= 60) break;
   }
