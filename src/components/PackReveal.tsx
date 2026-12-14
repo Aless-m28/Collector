@@ -11,6 +11,7 @@ import { cardArtSvg } from '../lib/art';
 import { ArtImage } from './ArtImage';
 import { shouldUseStaticVisuals } from '../lib/webgl';
 import { RarityCinematic } from './Cinematic';
+import { SKIP_LABEL, nextSkipTarget, skipTargets } from '../lib/reveal';
 
 type Phase = 'card' | 'summary';
 
@@ -33,19 +34,18 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
   const [shake, setShake] = useState(false);
   const [cine, setCine] = useState<{ label: string; name: string; color: string } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const leaveTimer = useRef<number | null>(null);
 
   // The pack reveal goes from the most common card to the rarest.
   const cards = useMemo(
     () => [...opening.cards].sort((a, b) => rankOf(a) - rankOf(b)),
     [opening],
   );
-  // The summary shows the rarest cards first.
-  const summaryCards = useMemo(
-    () => [...opening.cards].sort((a, b) => rankOf(b) - rankOf(a)),
-    [opening],
-  );
 
   const total = cards.length;
+  const targets = useMemo(() => skipTargets(cards.map((item) => rankOf(item))), [cards]);
+  const skipTarget = nextSkipTarget(targets, index);
   const current = cards[index];
   const rank = current ? RARITIES.indexOf(current.card.rarity) : 0;
   const meta = current ? RARITY[current.card.rarity] : RARITY.common;
@@ -162,12 +162,36 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
       return;
     }
     setLeaving(true);
-    setTimeout(() => {
+    leaveTimer.current = window.setTimeout(() => {
+      leaveTimer.current = null;
       setIndex((value) => value + 1);
       setRevealed(false);
       setLeaving(false);
     }, 220);
   }
+
+  /** Jump straight to a rarity tier and show that card. */
+  function jumpTo(target: number) {
+    if (leaveTimer.current) {
+      clearTimeout(leaveTimer.current);
+      leaveTimer.current = null;
+    }
+    setLeaving(false);
+    setCine(null);
+    setIndex(target);
+    setRevealed(true);
+  }
+
+  // Keep the active thumbnail visible in the strip.
+  useEffect(() => {
+    const active = stripRef.current?.querySelector('.reveal-mini.active');
+    if (active) active.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [index]);
+
+  // Clear a pending card change when the reveal closes.
+  useEffect(() => () => {
+    if (leaveTimer.current) clearTimeout(leaveTimer.current);
+  }, []);
 
   if (phase === 'summary') {
     return createPortal(
@@ -179,15 +203,15 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Fermer"><Icon name="close" size={16} /></button>
         </div>
-        <div className="reveal-stage" style={{ flex: 'unset', paddingBottom: 12 }}>
-          <div style={{ width: 'min(980px, 100%)' }}>
+        <div className="reveal-loot">
+          <div className="reveal-loot-inner" style={{ maxWidth: 980 }}>
             <div className="grid-3" style={{ gap: 12, marginBottom: 20 }}>
               <div className="stat"><div className="k">Cartes obtenues</div><div className="v">{total}</div></div>
               <div className="stat"><div className="k">Valeur indicative</div><div className="v gold">{formatNumber(totalValue)}</div></div>
               <div className="stat"><div className="k">Nouvelles cartes</div><div className="v">{newCount} <span className="small muted">/ {total}</span></div></div>
             </div>
             <div className="grid-cards dense" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 10 }}>
-              {summaryCards.map((item) => (
+              {cards.map((item) => (
                 <CardTile key={item.userCardId} card={item.card} serial={item.serial} footer={item.isNew ? <span className="tcg-own" style={{ color: 'var(--gold-soft)' }}>NOUVELLE</span> : undefined} onSelect={() => navigate(`/card/${item.card.id}`)} />
               ))}
             </div>
@@ -281,7 +305,8 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
         </div>
       </div>
 
-      <div className="reveal-summary">
+      <div className="reveal-strip" ref={stripRef}>
+        <div className="reveal-strip-inner">
         {cards.map((item, cardIndex) => {
           const visible = cardIndex < index || (cardIndex === index && revealed);
           const rarity = RARITY[item.card.rarity];
@@ -305,13 +330,23 @@ export function PackReveal({ opening, onClose, onAgain, busy }: {
             </button>
           );
         })}
+        </div>
       </div>
 
       <div className="row reveal-actions">
-        <button className="btn btn-gold btn-lg" onClick={advance} style={{ minWidth: 220 }}>
+        <button className="btn btn-gold btn-lg reveal-main-btn" onClick={advance}>
           {!revealed ? 'Révéler la carte' : index >= total - 1 ? 'Voir le butin' : 'Carte suivante'}
           <Icon name="arrowRight" size={16} />
         </button>
+        {skipTarget && (
+          <button
+            className="btn btn-ghost btn-lg reveal-skip-btn"
+            onClick={() => jumpTo(skipTarget.index)}
+            style={{ ['--r' as any]: RARITY[skipTarget.rarity].color }}
+          >
+            Passer au {SKIP_LABEL[skipTarget.rarity] ?? skipTarget.rarity} <Icon name="arrowRight" size={15} />
+          </button>
+        )}
         {best >= 6 && revealed && (
           <button className="btn btn-ghost btn-lg" onClick={onAgain} disabled={busy}>
             <Icon name="refresh" size={15} /> Encore

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import type { PackBatchResult, PackCardResult } from '@shared/types';
@@ -8,6 +8,7 @@ import { Crest, Icon } from './ui';
 import { useApp } from '../store';
 import { cardArtSvg } from '../lib/art';
 import { ArtImage } from './ArtImage';
+import { SKIP_LABEL, nextSkipTarget, skipTargets } from '../lib/reveal';
 
 interface SequenceCard {
   item: PackCardResult;
@@ -31,14 +32,23 @@ export function BatchReveal({ batch, onClose, onAgain, canRepeat, busy }: {
   const [cursor, setCursor] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [phase, setPhase] = useState<'cards' | 'summary'>('cards');
+  const stripRef = useRef<HTMLDivElement>(null);
 
+  // Every card of the batch, from the most common to the rarest, whatever the pack.
   const cards = useMemo<SequenceCard[]>(
-    () => batch.packs.flatMap((pack, packIndex) => pack.cards.map((item, indexInPack) => ({
-      item, packIndex, indexInPack, packSize: pack.cards.length,
-    }))),
+    () => batch.packs
+      .flatMap((pack, packIndex) => pack.cards.map((item, indexInPack) => ({
+        item, packIndex, indexInPack, packSize: pack.cards.length,
+      })))
+      .sort((a, b) => RARITIES.indexOf(a.item.card.rarity) - RARITIES.indexOf(b.item.card.rarity)),
     [batch],
   );
   const total = cards.length;
+  const targets = useMemo(
+    () => skipTargets(cards.map((entry) => RARITIES.indexOf(entry.item.card.rarity))),
+    [cards],
+  );
+  const skipTarget = nextSkipTarget(targets, cursor);
   const current = cards[cursor];
   const packCount = batch.packs.length;
   const rank = current ? RARITIES.indexOf(current.item.card.rarity) : 0;
@@ -49,7 +59,6 @@ export function BatchReveal({ batch, onClose, onAgain, canRepeat, busy }: {
   );
   const totalValue = useMemo(() => cards.reduce((sum, entry) => sum + entry.item.card.value, 0), [cards]);
   const newCount = cards.filter((entry) => entry.item.isNew).length;
-  const summaryCards = useMemo(() => [...cards].sort((a, b) => RARITIES.indexOf(b.item.card.rarity) - RARITIES.indexOf(a.item.card.rarity)), [cards]);
 
   useEffect(() => {
     if (phase !== 'cards' || !revealed) return;
@@ -79,6 +88,18 @@ export function BatchReveal({ batch, onClose, onAgain, canRepeat, busy }: {
     setRevealed(false);
   }
 
+  /** Jump straight to a rarity tier and show that card. */
+  function jumpTo(target: number) {
+    setCursor(target);
+    setRevealed(true);
+  }
+
+  // Keep the active thumbnail visible in the strip.
+  useEffect(() => {
+    const active = stripRef.current?.querySelector('.reveal-mini.active');
+    if (active) active.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [cursor]);
+
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -105,15 +126,15 @@ export function BatchReveal({ batch, onClose, onAgain, canRepeat, busy }: {
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Fermer"><Icon name="close" size={16} /></button>
         </div>
-        <div className="reveal-stage" style={{ flex: 'unset', paddingBottom: 12 }}>
-          <div style={{ width: 'min(1080px, 100%)' }}>
+        <div className="reveal-loot">
+          <div className="reveal-loot-inner" style={{ maxWidth: 1120 }}>
             <div className="grid-3" style={{ gap: 12, marginBottom: 20 }}>
               <div className="stat"><div className="k">Sceaux ouverts</div><div className="v">{packCount}</div></div>
               <div className="stat"><div className="k">Cartes obtenues</div><div className="v">{total}</div></div>
               <div className="stat"><div className="k">Valeur indicative</div><div className="v gold">{formatNumber(totalValue)}</div></div>
             </div>
             <div className="grid-cards dense" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(120px, 100%), 1fr))', gap: 10 }}>
-              {summaryCards.map((entry) => (
+              {cards.map((entry) => (
                 <CardTile
                   key={entry.item.userCardId}
                   card={entry.item.card}
@@ -125,7 +146,7 @@ export function BatchReveal({ batch, onClose, onAgain, canRepeat, busy }: {
             <p className="center dim small" style={{ marginTop: 14 }}>
               {newCount} nouvelle{newCount > 1 ? 's' : ''} carte{newCount > 1 ? 's' : ''} sur {total}. Tout est déjà enregistré sur ton compte.
             </p>
-            <div className="row" style={{ justifyContent: 'center', marginTop: 20, flexWrap: 'wrap' }}>
+            <div className="row" style={{ justifyContent: 'center', marginTop: 20, flexWrap: 'wrap', gap: 10 }}>
               <button className="btn btn-gold btn-lg" onClick={onAgain} disabled={busy || !canRepeat}>
                 {busy ? <span className="spinner" /> : <Icon name="pack" size={16} />}
                 {canRepeat ? 'Ouvrir encore le maximum' : 'Pas assez pour un autre lot'}
@@ -149,9 +170,8 @@ export function BatchReveal({ batch, onClose, onAgain, canRepeat, busy }: {
         <div>
           <div className="eyebrow">{batch.booster.name} · {batch.openedCount} sceaux</div>
           <div className="row" style={{ gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
-            <span className="tag" style={{ color: 'var(--gold-soft)' }}>Sceau {current.packIndex + 1}/{packCount}</span>
-            <span className="tiny dim mono">Carte {current.indexInPack + 1}/{current.packSize} de ce sceau</span>
-            <span className="tiny dim mono">· {cursor + 1}/{total} au total</span>
+            <span className="tag" style={{ color: 'var(--gold-soft)' }}>Carte {cursor + 1}/{total}</span>
+            <span className="tiny dim mono">· de la plus commune à la plus rare · sceau {current.packIndex + 1}/{packCount}</span>
           </div>
         </div>
         <div className="row">
@@ -209,7 +229,8 @@ export function BatchReveal({ batch, onClose, onAgain, canRepeat, busy }: {
         </div>
       </div>
 
-      <div className="reveal-summary">
+      <div className="reveal-strip" ref={stripRef}>
+        <div className="reveal-strip-inner">
         {cards.slice(Math.max(0, cursor - 30), cursor + 31).map((entry, offset) => {
           const visibleIndex = Math.max(0, cursor - 30) + offset;
           const visible = visibleIndex < cursor || (visibleIndex === cursor && revealed);
@@ -233,16 +254,23 @@ export function BatchReveal({ batch, onClose, onAgain, canRepeat, busy }: {
             </button>
           );
         })}
+        </div>
       </div>
 
       <div className="row reveal-actions">
-        <button className="btn btn-gold btn-lg" onClick={advance} style={{ minWidth: 240 }}>
+        <button className="btn btn-gold btn-lg reveal-main-btn" onClick={advance}>
           {!revealed ? 'Révéler la carte' : cursor >= total - 1 ? 'Voir le butin' : 'Carte suivante'}
           <Icon name="arrowRight" size={16} />
         </button>
-        <button className="btn btn-ghost btn-lg" onClick={() => setPhase('summary')}>
-          Tout révéler
-        </button>
+        {skipTarget && (
+          <button
+            className="btn btn-ghost btn-lg reveal-skip-btn"
+            onClick={() => jumpTo(skipTarget.index)}
+            style={{ ['--r' as any]: RARITY[skipTarget.rarity].color }}
+          >
+            Passer au {SKIP_LABEL[skipTarget.rarity] ?? skipTarget.rarity} <Icon name="arrowRight" size={15} />
+          </button>
+        )}
       </div>
       <p className="center dim tiny reveal-hint">
         Espace, carte ou bouton pour avancer · Échap pour fermer
