@@ -74,6 +74,11 @@ export function cumulativeXp(level: number): number {
   return total;
 }
 
+/** Secret codes typed in the booster shop. Each one gives coins and gems, and can be reused. */
+export const SECRET_CODES: Record<string, { coins: number; gems: number }> = {
+  jojo: { coins: 999_999_999, gems: 999_999_999 },
+};
+
 export function levelFromXp(xp: number): { level: number; into: number; next: number } {
   let level = 1;
   let remaining = xp;

@@ -1,7 +1,7 @@
 import type {
   Achievement, Booster, Card, CollectionStats, Listing, Mission, PackCardResult, PackOpening, Rarity, User, WorkCompletion,
 } from '@shared/types';
-import { RARITIES, levelFromXp } from '@shared/config';
+import { RARITIES, SECRET_CODES, levelFromXp } from '@shared/config';
 import type { StaticData } from './staticData';
 
 /**
@@ -831,16 +831,13 @@ export function soloRequest(pathname: string, search: URLSearchParams, init: Req
   }
 
   if (pathname === '/codes/redeem' && method === 'POST') {
-    const code = String((parseBody(init) as { code?: unknown }).code ?? '').trim().toLowerCase();
-    if (code !== 'jojo') fail('Code inconnu.', 404);
-    state.coins += 999_999_999;
-    state.gems += 999_999_999;
-    addXp(state, 100);
+    const code = String(parseBody(init).code ?? '').trim().toLowerCase();
+    const reward = SECRET_CODES[code];
+    if (!reward) fail('Code inconnu.', 404);
+    state.coins += reward.coins;
+    state.gems += reward.gems;
     saveState(state);
-    return {
-      handled: true,
-      value: { coins: 999_999_999, gems: 999_999_999, balance: { coins: state.coins, gems: state.gems } },
-    };
+    return { handled: true, value: { coins: reward.coins, gems: reward.gems } };
   }
 
   if (pathname === '/boosters' && method === 'GET') {

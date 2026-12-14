@@ -128,7 +128,7 @@ export default function DashboardPage() {
       <div className="stat-grid section">
         <Stat label="Cartes possédées" value={(data?.stats.cardsOwned ?? 0).toLocaleString('fr-FR')} sub={`${data?.stats.uniqueCards ?? 0} uniques`} />
         <Stat label="Coins" value={(economy?.coins ?? user?.coins ?? 0).toLocaleString('fr-FR')} sub="Monnaie principale" gold />
-        <Stat label="Gems" value={economy?.gems ?? user?.gems ?? 0} sub="Premium" />
+        <Stat label="Gems" value={(economy?.gems ?? user?.gems ?? 0).toLocaleString('fr-FR')} sub="Premium" />
         <Stat label="Succès" value={data?.stats.achievements ?? 0} sub="Débloqués" />
       </div>
 

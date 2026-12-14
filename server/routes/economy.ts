@@ -1,12 +1,12 @@
 import { Router } from 'express';
 import { all, get, now, run } from '../db';
-import { requireAuth } from '../auth';
+import { rateLimit, requireAuth } from '../auth';
 import {
   addXp, bumpMissions, checkAchievements, credit, dateKey, logActivity, metricValue, monthKey, notify,
   periodFor, weekKey,
 } from '../economy';
 import { collectionStats, getUserStats } from '../queries';
-import { levelFromXp } from '../../shared/config';
+import { SECRET_CODES, levelFromXp } from '../../shared/config';
 
 export const economyRouter = Router();
 
@@ -169,24 +169,16 @@ economyRouter.post('/achievements/:id/claim', requireAuth, (req, res) => {
   res.json({ coins: row.reward_coins, gems: row.reward_gems, xp: row.reward_xp });
 });
 
-// Secret codes: a typed word gives an immediate reward, once per use.
-const SECRET_CODES: Record<string, { coins: number; gems: number }> = {
-  jojo: { coins: 999_999_999, gems: 999_999_999 },
-};
-
-economyRouter.post('/codes/redeem', requireAuth, (req, res) => {
-  const userId = req.user!.id;
+// Secret codes share one definition with the static build so the two modes never diverge.
+economyRouter.post('/codes/redeem', requireAuth, rateLimit('code', 20, 60_000), (req, res) => {
   const code = String(req.body?.code ?? '').trim().toLowerCase();
   const reward = SECRET_CODES[code];
   if (!reward) {
     res.status(404).json({ error: 'Code inconnu.' });
     return;
   }
-  credit(userId, reward.coins, reward.gems, 'code', `Code secret : ${code}`);
-  addXp(userId, 100);
-  logActivity(userId, 'code', 'a utilisé un code secret');
-  const balance = get<{ coins: number; gems: number }>('SELECT coins, gems FROM users WHERE id = ?', userId)!;
-  res.json({ coins: reward.coins, gems: reward.gems, balance });
+  credit(req.user!.id, reward.coins, reward.gems, 'code', `Code secret : ${code}`);
+  res.json({ coins: reward.coins, gems: reward.gems });
 });
 
 economyRouter.get('/events', (req, res) => {
