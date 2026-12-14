@@ -1,3 +1,4 @@
+# Builds the static demo and publishes it with GitHub Actions.
 name: Deploy static museum
 
 on:
