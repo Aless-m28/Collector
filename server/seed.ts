@@ -46,7 +46,7 @@ const EVENT_ODDS: Record<string, number> = {
 };
 
 const BOOSTERS: BoosterDef[] = [
-  { slug: 'sceau-aube', name: "Sceau de l'Aube", category: 'free', description: "Cinq cartes offertes, sans dépenser un seul coin. Un sceau gratuit toutes les 10 minutes.", priceCoins: 0, priceGems: 0, cardsPerPack: 5, odds: BASE_ODDS, art: 'multiverse', sort: 0, freePerDay: 1, freeCooldownMin: 10 },
+  { slug: 'sceau-aube', name: "Sceau de l'Aube", category: 'free', description: "Cinq cartes offertes, sans dépenser un seul coin. Un sceau gratuit toutes les 10 minutes, jusqu’à 10 en réserve.", priceCoins: 0, priceGems: 0, cardsPerPack: 5, odds: BASE_ODDS, art: 'multiverse', sort: 0, freePerDay: 1, freeCooldownMin: 10 },
   { slug: 'anime-sceau', name: 'Sceau Anime', category: 'anime', description: "L'essence des grands anime, scellée dans cinq cartes. Une porte vers les mondes animés.", priceCoins: 450, priceGems: 12, cardsPerPack: 5, odds: BASE_ODDS, art: 'anime', sort: 1 },
   { slug: 'manga-encre', name: 'Encre & Légende', category: 'manga', description: 'Le trait noir et l’or du manga. Chaque page cache une relique.', priceCoins: 420, priceGems: 12, cardsPerPack: 5, odds: BASE_ODDS, art: 'manga', sort: 2 },
   { slug: 'nexus-gaming', name: 'Nexus Gaming', category: 'gaming', description: 'Des mondes jouables aux réalités infinies. Le pack des univers vidéoludiques.', priceCoins: 480, priceGems: 12, cardsPerPack: 5, odds: BASE_ODDS, art: 'gaming', sort: 3 },
@@ -354,7 +354,7 @@ export function seedDatabase(force = false): void {
     for (const table of [
       'event_progress', 'work_completions', 'work_views', 'watchlist', 'bids', 'offers', 'market_listings',
       'price_history', 'transactions', 'trades', 'offers', 'mission_refs', 'user_missions', 'user_achievements',
-      'free_claims', 'rebirths', 'notifications', 'activity', 'friends', 'sessions', 'booster_opens', 'pity', 'user_cards',
+      'free_claims', 'free_banks', 'rebirths', 'notifications', 'activity', 'friends', 'sessions', 'booster_opens', 'pity', 'user_cards',
       'serial_counters', 'cards', 'characters', 'works', 'boosters', 'events', 'missions', 'achievements',
       'ledger', 'users',
     ]) {

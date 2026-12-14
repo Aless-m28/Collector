@@ -156,6 +156,8 @@ function StaticRoutes() {
         <Route path="/shop" element={<Page><ShopPage /></Page>} />
         <Route path="/boosters" element={<Page><ShopPage /></Page>} />
         <Route path="/open/:slug" element={<Page label="Préparation du sceau"><BoosterPage /></Page>} />
+        <Route path="/missions" element={<Page><MissionsPage /></Page>} />
+        <Route path="/achievements" element={<Page><AchievementsPage /></Page>} />
         <Route path="/market" element={<Page><MarketPage /></Page>} />
         <Route path="/collection" element={<Page><CollectionPage /></Page>} />
         <Route path="/inventory" element={<Page><InventoryPage /></Page>} />

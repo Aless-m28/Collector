@@ -59,8 +59,8 @@ export default function BoosterPage() {
   async function openBoost() {
     if (!booster || phase !== 'idle' || busy) return;
     const free = (booster.freePerDay ?? 0) > 0;
-    if (free && booster.freeAvailable === false && !freeWaitOver) {
-      toast('Sceau gratuit pas encore disponible.', 'error');
+    if (free && (booster.freeCharges ?? 0) < 1) {
+      toast('Aucun sceau gratuit en réserve. Le prochain arrive bientôt.', 'error');
       play('error');
       return;
     }
@@ -112,9 +112,10 @@ export default function BoosterPage() {
   const freeSecondsLeft = booster.freeNextAt
     ? Math.max(0, Math.ceil((new Date(booster.freeNextAt).getTime() - nowMs) / 1000))
     : 0;
-  const freeWaitOver = freeSecondsLeft === 0;
   const freeWait = `${Math.floor(freeSecondsLeft / 60)}:${String(freeSecondsLeft % 60).padStart(2, '0')}`;
-  const freeAvailable = !isFree || (booster.freeAvailable !== false && freeWaitOver);
+  const freeCharges = booster.freeCharges ?? 0;
+  const freeMax = booster.freeMaxCharges ?? 10;
+  const freeAvailable = !isFree || freeCharges > 0;
   const coinAffordable = booster.priceCoins === 0 ? false : (user?.coins ?? 0) >= booster.priceCoins;
   const gemAffordable = booster.priceGems === 0 ? false : (user?.gems ?? 0) >= booster.priceGems;
   const canOpen = isFree ? freeAvailable : currency === 'coins' ? coinAffordable : gemAffordable;
@@ -139,7 +140,7 @@ export default function BoosterPage() {
               <div className="row" style={{ gap: 8, marginTop: 16, marginBottom: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
                 {isFree && (
                   <span className="btn btn-ghost" style={{ pointerEvents: 'none', color: 'var(--gold-soft)' }}>
-                    <Icon name="sparkle" size={15} /> Gratuit · toutes les {booster.freeCooldownMin ?? 10} min
+                    <Icon name="sparkle" size={15} /> Gratuit · {freeCharges}/{freeMax} en réserve
                   </span>
                 )}
                 {booster.priceCoins > 0 && (
@@ -159,11 +160,13 @@ export default function BoosterPage() {
                   {isFree ? 'Ouvrir mon sceau gratuit' : 'Ouvrir le booster'}
                 </button>
               </div>
-              {isFree && !freeAvailable && (
-                <p className="tiny" style={{ color: '#ffd28a', marginTop: 8 }}>
-                  {booster.freeNextAt
-                    ? `Prochain sceau gratuit dans ${freeWait}.`
-                    : 'Ton sceau gratuit n’est pas encore disponible.'}
+              {isFree && (
+                <p className="tiny" style={{ color: freeAvailable ? 'var(--dim)' : '#ffd28a', marginTop: 8 }}>
+                  {freeAvailable
+                    ? `Un sceau gratuit toutes les ${booster.freeCooldownMin ?? 10} min, ${freeMax} maximum en réserve.`
+                    : booster.freeNextAt
+                      ? `Aucun sceau en réserve. Le prochain arrive dans ${freeWait}.`
+                      : 'Ton sceau gratuit n’est pas encore disponible.'}
                 </p>
               )}
               {!coinAffordable && currency === 'coins' && booster.priceCoins > 0 && (

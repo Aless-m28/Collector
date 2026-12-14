@@ -331,7 +331,7 @@ catalogRouter.get('/boosters', (req, res) => {
   res.json(rows.map((b) => {
     const free = req.user
       ? freeClaimState(req.user.id, b.id, Number(b.free_per_day ?? 0), Number(b.free_cooldown_min ?? 0))
-      : { available: true, nextAt: null };
+      : { available: true, nextAt: null, charges: 1, maxCharges: 10 };
     return {
       id: b.id,
       slug: b.slug,
@@ -350,6 +350,8 @@ catalogRouter.get('/boosters', (req, res) => {
       freeCooldownMin: Number(b.free_cooldown_min ?? 0),
       freeAvailable: free.available,
       freeNextAt: free.nextAt,
+      freeCharges: free.charges ?? 0,
+      freeMaxCharges: free.maxCharges ?? 0,
       featuredWork: b.featured_slug ? { slug: b.featured_slug, name: b.featured_name } : null,
       eventId: b.event_id,
     };

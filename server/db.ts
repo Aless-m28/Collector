@@ -392,6 +392,14 @@ export function initSchema(): void {
     PRIMARY KEY (user_id, booster_id, day_key)
   );
 
+  CREATE TABLE IF NOT EXISTS free_banks (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    booster_id INTEGER NOT NULL REFERENCES boosters(id) ON DELETE CASCADE,
+    charges REAL NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, booster_id)
+  );
+
   CREATE TABLE IF NOT EXISTS rebirths (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

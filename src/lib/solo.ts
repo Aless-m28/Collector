@@ -1,5 +1,5 @@
 import type {
-  Booster, Card, CollectionStats, Listing, PackCardResult, PackOpening, Rarity, User, WorkCompletion,
+  Achievement, Booster, Card, CollectionStats, Listing, Mission, PackCardResult, PackOpening, Rarity, User, WorkCompletion,
 } from '@shared/types';
 import { RARITIES, levelFromXp } from '@shared/config';
 import type { StaticData } from './staticData';
@@ -14,6 +14,9 @@ export const SOLO_START_GEMS = 40;
 const STORAGE_KEY = 'collector_solo_v1';
 const PITY_THRESHOLD = 30;
 const FEE_RATE = 0.05;
+/** One free open every 10 minutes, with up to 10 stored. */
+const FREE_COOLDOWN_MIN = 10;
+const FREE_MAX_CHARGES = 10;
 const RARITY_ORDER: Rarity[] = [...RARITIES];
 
 interface SoloCopy {
@@ -78,6 +81,15 @@ interface SoloState {
   nextUserCardId: number;
   nextListingId: number;
   nextTxId: number;
+  /** Stored free opens and the time they were last updated. */
+  freeBank: { charges: number; updatedAt: string };
+  freeClaims: number;
+  /** Mission counters, keyed `${periodKey}:${metric}`. */
+  counters: Record<string, number>;
+  /** Claimed missions, keyed `${periodKey}:${missionId}`. */
+  missionClaims: Record<string, boolean>;
+  unlockedAchievements: Record<string, string>;
+  achievementClaims: Record<string, boolean>;
 }
 
 interface SoloBoosterDef {
@@ -91,6 +103,8 @@ interface SoloBoosterDef {
   odds: Record<string, number>;
   art: string;
   featuredSlug?: string;
+  freePerDay?: number;
+  freeCooldownMin?: number;
 }
 
 const BASE_ODDS: Record<string, number> = { common: 4200, uncommon: 2600, rare: 1600, epic: 780, legendary: 380, mythic: 140, ancient: 45, divine: 14, secret: 4 };
@@ -100,6 +114,7 @@ const PREMIUM_ODDS: Record<string, number> = { common: 0, uncommon: 0, rare: 260
 const EVENT_ODDS: Record<string, number> = { common: 2400, uncommon: 2600, rare: 2100, epic: 1400, legendary: 700, mythic: 300, ancient: 110, divine: 40, secret: 12 };
 
 const BOOSTERS: SoloBoosterDef[] = [
+  { slug: 'sceau-aube', name: "Sceau de l'Aube", category: 'free', description: 'Cinq cartes offertes, sans dépenser un seul coin. Un sceau gratuit toutes les 10 minutes, jusqu’à 10 en réserve.', priceCoins: 0, priceGems: 0, cardsPerPack: 5, odds: BASE_ODDS, art: 'multiverse', freePerDay: 1, freeCooldownMin: FREE_COOLDOWN_MIN },
   { slug: 'anime-sceau', name: 'Sceau Anime', category: 'anime', description: "L'essence des grands anime, scellée dans cinq cartes. Une porte vers les mondes animés.", priceCoins: 450, priceGems: 12, cardsPerPack: 5, odds: BASE_ODDS, art: 'anime', featuredSlug: undefined },
   { slug: 'manga-encre', name: 'Encre & Légende', category: 'manga', description: 'Le trait noir et l’or du manga. Chaque page cache une relique.', priceCoins: 420, priceGems: 12, cardsPerPack: 5, odds: BASE_ODDS, art: 'manga' },
   { slug: 'nexus-gaming', name: 'Nexus Gaming', category: 'gaming', description: 'Des mondes jouables aux réalités infinies. Le pack des univers vidéoludiques.', priceCoins: 480, priceGems: 12, cardsPerPack: 5, odds: BASE_ODDS, art: 'gaming' },
@@ -152,6 +167,12 @@ function freshState(): SoloState {
     nextUserCardId: 1,
     nextListingId: 1000,
     nextTxId: 1,
+    freeBank: { charges: 1, updatedAt: nowIso() },
+    freeClaims: 0,
+    counters: {},
+    missionClaims: {},
+    unlockedAchievements: {},
+    achievementClaims: {},
   };
 }
 
@@ -436,6 +457,8 @@ function pickRarity(odds: Record<string, number>): Rarity {
 
 function boosterView(def: SoloBoosterDef, state: SoloState, data: StaticData): Booster {
   const featured = def.featuredSlug ? data.works.find((work) => work.slug === def.featuredSlug) : null;
+  const free = isFreeBooster(def);
+  const bank = free ? freeBankState(state) : null;
   return {
     id: BOOSTERS.findIndex((entry) => entry.slug === def.slug) + 1,
     slug: def.slug,
@@ -450,8 +473,38 @@ function boosterView(def: SoloBoosterDef, state: SoloState, data: StaticData): B
     active: true,
     limitedUntil: null,
     packCount: state.packCounts[def.slug] ?? 0,
+    freePerDay: free ? def.freePerDay ?? 1 : 0,
+    freeCooldownMin: free ? def.freeCooldownMin ?? FREE_COOLDOWN_MIN : 0,
+    freeAvailable: bank ? bank.whole >= 1 : undefined,
+    freeNextAt: bank?.nextAt ?? null,
+    freeCharges: bank?.whole ?? 0,
+    freeMaxCharges: bank ? FREE_MAX_CHARGES : 0,
     featuredWork: featured ? { slug: featured.slug, name: featured.name } : null,
   };
+}
+
+function isFreeBooster(def: SoloBoosterDef): boolean {
+  return (def.freeCooldownMin ?? 0) > 0 || (def.freePerDay ?? 0) > 0;
+}
+
+/** Read the stored free opens, adding one every 10 minutes up to the cap. */
+function freeBankState(state: SoloState): { whole: number; nextAt: string | null } {
+  const intervalMs = FREE_COOLDOWN_MIN * 60_000;
+  const elapsed = Math.max(0, Date.now() - new Date(state.freeBank.updatedAt).getTime());
+  const stored = Math.min(FREE_MAX_CHARGES, state.freeBank.charges + elapsed / intervalMs);
+  const whole = Math.floor(stored);
+  const nextAt = stored >= FREE_MAX_CHARGES ? null : new Date(Date.now() + (whole + 1 - stored) * intervalMs).toISOString();
+  return { whole, nextAt };
+}
+
+/** Spend one stored free open. Returns false when the bank is empty. */
+function consumeFreeCharge(state: SoloState): boolean {
+  const intervalMs = FREE_COOLDOWN_MIN * 60_000;
+  const elapsed = Math.max(0, Date.now() - new Date(state.freeBank.updatedAt).getTime());
+  const stored = Math.min(FREE_MAX_CHARGES, state.freeBank.charges + elapsed / intervalMs);
+  if (stored < 1) return false;
+  state.freeBank = { charges: stored - 1, updatedAt: nowIso() };
+  return true;
 }
 
 function collectionStats(state: SoloState, data: StaticData): CollectionStats {
@@ -540,6 +593,219 @@ function completions(state: SoloState, data: StaticData): WorkCompletion[] {
     .filter((work) => work.total > 0);
 }
 
+interface SoloMissionDef {
+  id: number;
+  code: string;
+  title: string;
+  description: string;
+  scope: 'daily' | 'weekly' | 'monthly';
+  metric: string;
+  target: number;
+  coins: number;
+  gems: number;
+  xp: number;
+  difficulty: number;
+}
+
+interface SoloAchievementDef {
+  id: number;
+  code: string;
+  title: string;
+  description: string;
+  metric: string;
+  target: number;
+  coins: number;
+  gems: number;
+  xp: number;
+  hidden: boolean;
+  rarity: Rarity;
+}
+
+const COUNTER_METRICS = new Set(['open_pack', 'free_pack', 'epic_pull', 'new_card', 'market_buy', 'market_list']);
+
+const MISSIONS: SoloMissionDef[] = [
+  { id: 1, code: 'd_packs', title: 'Trois sceaux', description: 'Ouvrir 3 boosters.', scope: 'daily', metric: 'open_pack', target: 3, coins: 180, gems: 0, xp: 30, difficulty: 2 },
+  { id: 2, code: 'd_free', title: 'Sceau de l’aube', description: 'Ouvrir un sceau gratuit.', scope: 'daily', metric: 'free_pack', target: 1, coins: 80, gems: 0, xp: 15, difficulty: 1 },
+  { id: 3, code: 'd_epic', title: 'Éclat rare', description: 'Obtenir une carte Epic ou supérieure.', scope: 'daily', metric: 'epic_pull', target: 1, coins: 150, gems: 5, xp: 35, difficulty: 2 },
+  { id: 4, code: 'd_new', title: 'Nouvelle pièce', description: 'Obtenir 3 nouvelles cartes.', scope: 'daily', metric: 'new_card', target: 3, coins: 120, gems: 0, xp: 20, difficulty: 1 },
+  { id: 5, code: 'd_buy', title: 'Marché vivant', description: 'Acheter une carte sur le marché.', scope: 'daily', metric: 'market_buy', target: 1, coins: 220, gems: 0, xp: 30, difficulty: 2 },
+  { id: 6, code: 'd_list', title: 'Offre au monde', description: 'Mettre une carte en vente.', scope: 'daily', metric: 'market_list', target: 1, coins: 120, gems: 2, xp: 20, difficulty: 1 },
+  { id: 7, code: 'w_packs', title: 'Ouverture hebdo', description: 'Ouvrir 20 boosters cette semaine.', scope: 'weekly', metric: 'open_pack', target: 20, coins: 900, gems: 15, xp: 180, difficulty: 3 },
+  { id: 8, code: 'w_epic', title: 'Chasse aux éclats', description: 'Obtenir 5 cartes Epic ou supérieures.', scope: 'weekly', metric: 'epic_pull', target: 5, coins: 600, gems: 8, xp: 120, difficulty: 2 },
+  { id: 9, code: 'w_new', title: 'Nouvelles pièces', description: 'Obtenir 10 nouvelles cartes uniques.', scope: 'weekly', metric: 'new_card', target: 10, coins: 700, gems: 10, xp: 140, difficulty: 2 },
+  { id: 10, code: 'w_unique', title: 'Bibliothèque qui grandit', description: 'Posséder 40 cartes uniques.', scope: 'weekly', metric: 'unique_cards', target: 40, coins: 1000, gems: 18, xp: 200, difficulty: 3 },
+  { id: 11, code: 'm_packs', title: 'Moisson de sceaux', description: 'Ouvrir 60 boosters ce mois.', scope: 'monthly', metric: 'open_pack', target: 60, coins: 3000, gems: 40, xp: 600, difficulty: 3 },
+  { id: 12, code: 'm_epic', title: 'Chasse aux éclats', description: 'Obtenir 20 cartes Epic ou supérieures ce mois.', scope: 'monthly', metric: 'epic_pull', target: 20, coins: 4500, gems: 60, xp: 950, difficulty: 3 },
+  { id: 13, code: 'm_unique', title: 'Cartographe du mois', description: 'Posséder 120 cartes uniques.', scope: 'monthly', metric: 'unique_cards', target: 120, coins: 5200, gems: 70, xp: 1100, difficulty: 4 },
+];
+
+const ACHIEVEMENTS: SoloAchievementDef[] = [
+  { id: 1, code: 'first_card', title: 'Première lumière', description: 'Obtenir ta première carte.', metric: 'unique_cards', target: 1, coins: 100, gems: 1, xp: 20, hidden: false, rarity: 'common' },
+  { id: 2, code: 'cards_25', title: 'Apprenti', description: 'Posséder 25 cartes uniques.', metric: 'unique_cards', target: 25, coins: 250, gems: 3, xp: 60, hidden: false, rarity: 'uncommon' },
+  { id: 3, code: 'cards_100', title: 'Conservateur', description: 'Posséder 100 cartes uniques.', metric: 'unique_cards', target: 100, coins: 800, gems: 10, xp: 200, hidden: false, rarity: 'epic' },
+  { id: 4, code: 'cards_300', title: 'Archiviste', description: 'Posséder 300 cartes uniques.', metric: 'unique_cards', target: 300, coins: 2500, gems: 30, xp: 500, hidden: false, rarity: 'legendary' },
+  { id: 5, code: 'works_5', title: 'Voyageur', description: 'Posséder des cartes de 5 univers.', metric: 'unique_works', target: 5, coins: 300, gems: 3, xp: 80, hidden: false, rarity: 'rare' },
+  { id: 6, code: 'works_15', title: 'Cartographe', description: 'Posséder des cartes de 15 univers.', metric: 'unique_works', target: 15, coins: 1200, gems: 15, xp: 250, hidden: false, rarity: 'epic' },
+  { id: 7, code: 'mythic_1', title: 'Écho mythique', description: 'Obtenir une carte Mythic ou supérieure.', metric: 'mythic_count', target: 1, coins: 600, gems: 8, xp: 150, hidden: false, rarity: 'mythic' },
+  { id: 8, code: 'divine_1', title: 'Témoin du divin', description: 'Obtenir une carte Divine ou supérieure.', metric: 'divine_count', target: 1, coins: 3000, gems: 40, xp: 600, hidden: false, rarity: 'divine' },
+  { id: 9, code: 'secret_1', title: 'Gardien du secret', description: 'Obtenir une carte Secret.', metric: 'secret_count', target: 1, coins: 12000, gems: 120, xp: 1500, hidden: true, rarity: 'secret' },
+  { id: 10, code: 'level_10', title: 'Collectionneur aguerri', description: 'Atteindre le niveau 10.', metric: 'level', target: 10, coins: 500, gems: 5, xp: 0, hidden: false, rarity: 'rare' },
+  { id: 11, code: 'packs_10', title: 'Rituel', description: 'Ouvrir 10 boosters.', metric: 'packs_opened', target: 10, coins: 300, gems: 4, xp: 80, hidden: false, rarity: 'uncommon' },
+  { id: 12, code: 'packs_100', title: 'Maître des sceaux', description: 'Ouvrir 100 boosters.', metric: 'packs_opened', target: 100, coins: 1500, gems: 20, xp: 300, hidden: false, rarity: 'epic' },
+  { id: 13, code: 'sale_1', title: 'Première vente', description: 'Vendre une carte sur le marché.', metric: 'market_sales', target: 1, coins: 200, gems: 2, xp: 50, hidden: false, rarity: 'uncommon' },
+  { id: 14, code: 'buy_1', title: 'Négociateur', description: 'Acheter une carte sur le marché.', metric: 'market_purchases', target: 1, coins: 200, gems: 2, xp: 50, hidden: false, rarity: 'uncommon' },
+  { id: 15, code: 'free_1', title: 'Cadeau de l’aube', description: 'Ouvrir ton premier sceau gratuit.', metric: 'free_packs', target: 1, coins: 120, gems: 1, xp: 25, hidden: false, rarity: 'common' },
+  { id: 16, code: 'free_7', title: 'Aube fidèle', description: 'Ouvrir 7 sceaux gratuits.', metric: 'free_packs', target: 7, coins: 600, gems: 8, xp: 120, hidden: false, rarity: 'rare' },
+  { id: 17, code: 'value_10k', title: 'Petite fortune', description: 'Collection d’une valeur de 10 000 coins.', metric: 'total_value', target: 10000, coins: 400, gems: 5, xp: 100, hidden: false, rarity: 'rare' },
+  { id: 18, code: 'complete_1', title: 'Premier univers', description: 'Compléter une collection.', metric: 'works_completed', target: 1, coins: 800, gems: 10, xp: 200, hidden: false, rarity: 'epic' },
+];
+
+function dayKey(date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function weekKey(date = new Date()): string {
+  const tmp = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const day = tmp.getUTCDay() || 7;
+  tmp.setUTCDate(tmp.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+  const week = Math.ceil(((tmp.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  return `${tmp.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
+}
+
+function monthKey(date = new Date()): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function missionPeriod(scope: SoloMissionDef['scope']): string {
+  if (scope === 'monthly') return monthKey();
+  return scope === 'daily' ? dayKey() : weekKey();
+}
+
+function missionEnd(scope: SoloMissionDef['scope']): string {
+  const current = new Date();
+  if (scope === 'daily') {
+    const tomorrow = new Date(current);
+    tomorrow.setHours(24, 0, 0, 0);
+    return tomorrow.toISOString();
+  }
+  if (scope === 'weekly') {
+    const monday = new Date(current);
+    const day = monday.getDay() || 7;
+    monday.setDate(monday.getDate() + (8 - day));
+    monday.setHours(0, 0, 0, 0);
+    return monday.toISOString();
+  }
+  return new Date(current.getFullYear(), current.getMonth() + 1, 1).toISOString();
+}
+
+/** Add one action to the daily, weekly and monthly mission buckets at once. */
+function bumpCounter(state: SoloState, metric: string, amount = 1): void {
+  for (const scope of ['daily', 'weekly', 'monthly'] as const) {
+    const key = `${missionPeriod(scope)}:${metric}`;
+    state.counters[key] = (state.counters[key] ?? 0) + amount;
+  }
+}
+
+function soloMetric(state: SoloState, data: StaticData, metric: string): number {
+  const cardsById = new Map(data.cards.map((card) => [card.id, card]));
+  const owned = state.copies.map((copy) => cardsById.get(copy.cardId)).filter((card): card is Card => Boolean(card));
+  switch (metric) {
+    case 'cards_owned':
+      return state.copies.length;
+    case 'unique_cards':
+      return new Set(state.copies.map((copy) => copy.cardId)).size;
+    case 'total_value':
+      return owned.reduce((sum, card) => sum + card.value, 0);
+    case 'packs_opened':
+      return Object.values(state.packCounts).reduce((sum, count) => sum + count, 0);
+    case 'level':
+      return levelFromXp(state.xp).level;
+    case 'market_sales':
+      return state.transactions.filter((transaction) => transaction.seller === 'you').length;
+    case 'market_purchases':
+      return state.transactions.filter((transaction) => transaction.buyer === 'you').length;
+    case 'works_completed':
+      return completions(state, data).filter((work) => work.percent >= 100).length;
+    case 'unique_works':
+      return new Set(owned.map((card) => card.workId)).size;
+    case 'legendary_count':
+      return owned.filter((card) => rank(card.rarity) >= 4).length;
+    case 'mythic_count':
+      return owned.filter((card) => rank(card.rarity) >= 5).length;
+    case 'divine_count':
+      return owned.filter((card) => rank(card.rarity) >= 7).length;
+    case 'secret_count':
+      return owned.filter((card) => card.rarity === 'secret').length;
+    case 'free_packs':
+      return state.freeClaims;
+    case 'missions_claimed':
+      return Object.keys(state.missionClaims).length;
+    case 'achievements':
+      return Object.keys(state.achievementClaims).length;
+    default:
+      return 0;
+  }
+}
+
+function missionProgress(state: SoloState, data: StaticData, def: SoloMissionDef): number {
+  const raw = COUNTER_METRICS.has(def.metric)
+    ? state.counters[`${missionPeriod(def.scope)}:${def.metric}`] ?? 0
+    : soloMetric(state, data, def.metric);
+  return Math.min(raw, def.target);
+}
+
+function missionList(state: SoloState, data: StaticData): Mission[] {
+  return MISSIONS.map((def) => {
+    const claimed = Boolean(state.missionClaims[`${missionPeriod(def.scope)}:${def.id}`]);
+    const progress = missionProgress(state, data, def);
+    return {
+      id: def.id,
+      code: def.code,
+      title: def.title,
+      description: def.description,
+      scope: def.scope,
+      difficulty: def.difficulty,
+      target: def.target,
+      progress,
+      rewardCoins: def.coins,
+      rewardGems: def.gems,
+      rewardXp: def.xp,
+      claimed,
+      completesAt: missionEnd(def.scope),
+      readyToClaim: progress >= def.target && !claimed,
+    };
+  });
+}
+
+function achievementList(state: SoloState, data: StaticData): Achievement[] {
+  return ACHIEVEMENTS.map((def) => {
+    const progress = Math.min(soloMetric(state, data, def.metric), def.target);
+    if (progress >= def.target && !state.unlockedAchievements[def.code]) {
+      state.unlockedAchievements[def.code] = nowIso();
+    }
+    return {
+      id: def.id,
+      code: def.code,
+      title: def.title,
+      description: def.description,
+      metric: def.metric,
+      target: def.target,
+      progress,
+      rewardCoins: def.coins,
+      rewardGems: def.gems,
+      rewardXp: def.xp,
+      unlockedAt: state.unlockedAchievements[def.code] ?? null,
+      claimed: Boolean(state.achievementClaims[def.code]),
+      hidden: def.hidden,
+      rarity: def.rarity,
+    };
+  });
+}
+
 export interface SoloRequestResult {
   handled: boolean;
   value?: unknown;
@@ -578,12 +844,23 @@ export function soloRequest(pathname: string, search: URLSearchParams, init: Req
     const def = BOOSTERS.find((entry) => entry.slug === slug);
     if (!def) fail('Booster introuvable', 404);
     const body = parseBody(init);
+    const free = isFreeBooster(def);
     const currency = body.currency === 'gems' ? 'gems' : 'coins';
-    const costCoins = currency === 'coins' ? def.priceCoins : 0;
-    const costGems = currency === 'gems' ? def.priceGems : 0;
-    if (currency === 'gems' && def.priceGems <= 0) fail('Ce booster ne s’achète pas en gems.');
-    if (state.coins < costCoins) fail('Coins insuffisants.');
-    if (state.gems < costGems) fail('Gems insuffisants.');
+    const costCoins = free ? 0 : currency === 'coins' ? def.priceCoins : 0;
+    const costGems = free ? 0 : currency === 'gems' ? def.priceGems : 0;
+    if (free) {
+      const bank = freeBankState(state);
+      if (bank.whole < 1) {
+        const minutes = bank.nextAt
+          ? Math.max(1, Math.ceil((new Date(bank.nextAt).getTime() - Date.now()) / 60000))
+          : FREE_COOLDOWN_MIN;
+        fail(`Aucun sceau gratuit en réserve. Le prochain arrive dans ${minutes} min.`);
+      }
+    } else {
+      if (currency === 'gems' && def.priceGems <= 0) fail('Ce booster ne s’achète pas en gems.');
+      if (state.coins < costCoins) fail('Coins insuffisants.');
+      if (state.gems < costGems) fail('Gems insuffisants.');
+    }
     const pool = boosterPool(def, state, data);
     if (pool.length === 0) fail('Ce booster est momentanément vide.');
     const byRarity = new Map<Rarity, Card[]>();
@@ -592,8 +869,13 @@ export function soloRequest(pathname: string, search: URLSearchParams, init: Req
       list.push(card);
       byRarity.set(card.rarity, list);
     }
-    state.coins -= costCoins;
-    state.gems -= costGems;
+    if (free) {
+      if (!consumeFreeCharge(state)) fail(`Aucun sceau gratuit en réserve. Le prochain arrive dans ${FREE_COOLDOWN_MIN} min.`);
+      state.freeClaims += 1;
+    } else {
+      state.coins -= costCoins;
+      state.gems -= costGems;
+    }
     const counter = state.pity[slug] ?? 0;
     const pityForced = counter + 1 >= PITY_THRESHOLD;
     const draws: PackCardResult[] = [];
@@ -623,6 +905,12 @@ export function soloRequest(pathname: string, search: URLSearchParams, init: Req
     const best = draws.reduce((max, draw) => Math.max(max, rank(draw.card.rarity)), 0);
     state.pity[slug] = best >= 4 ? 0 : counter + 1;
     state.packCounts[slug] = (state.packCounts[slug] ?? 0) + 1;
+    bumpCounter(state, 'open_pack', 1);
+    if (free) bumpCounter(state, 'free_pack', 1);
+    const epicPlus = draws.filter((draw) => rank(draw.card.rarity) >= 3).length;
+    if (epicPlus > 0) bumpCounter(state, 'epic_pull', epicPlus);
+    const freshCards = draws.filter((draw) => draw.isNew).length;
+    if (freshCards > 0) bumpCounter(state, 'new_card', freshCards);
     const xpGained = draws.reduce((sum, draw) => sum + 8 + rank(draw.card.rarity) * 5, 0);
     const progression = addXp(state, xpGained);
     saveState(state);
@@ -631,6 +919,7 @@ export function soloRequest(pathname: string, search: URLSearchParams, init: Req
       booster: { slug: def.slug, name: def.name, art: def.art },
       cards: draws,
       pity: { counter: state.pity[slug], threshold: PITY_THRESHOLD },
+      free,
       xpGained,
       leveledUp: progression.leveledUp,
       newLevel: progression.level,
@@ -746,6 +1035,7 @@ export function soloRequest(pathname: string, search: URLSearchParams, init: Req
       bids: [],
     };
     state.listings.push(listing);
+    bumpCounter(state, 'market_list', 1);
     saveState(state);
     return { handled: true, value: { id: listing.id } };
   }
@@ -802,6 +1092,7 @@ export function soloRequest(pathname: string, search: URLSearchParams, init: Req
     state.coins -= listing.price;
     listing.status = 'sold';
     addCopy(state, listing.cardId, 'market', null);
+    bumpCounter(state, 'market_buy', 1);
     state.transactions.push({
       id: state.nextTxId++,
       kind: 'sale',
@@ -851,6 +1142,46 @@ export function soloRequest(pathname: string, search: URLSearchParams, init: Req
 
   if (pathname === '/trades' && method === 'GET') {
     return { handled: true, value: [] };
+  }
+
+  if (pathname === '/missions' && method === 'GET') {
+    return { handled: true, value: missionList(state, data) };
+  }
+
+  const missionClaimMatch = pathname.match(/^\/missions\/(\d+)\/claim$/);
+  if (missionClaimMatch && method === 'POST') {
+    const def = MISSIONS.find((mission) => mission.id === Number(missionClaimMatch[1]));
+    if (!def) fail('Mission introuvable', 404);
+    const key = `${missionPeriod(def.scope)}:${def.id}`;
+    if (state.missionClaims[key]) fail('Récompense déjà réclamée.');
+    if (missionProgress(state, data, def) < def.target) fail('Mission non terminée.');
+    state.missionClaims[key] = true;
+    state.coins += def.coins;
+    state.gems += def.gems;
+    addXp(state, def.xp);
+    saveState(state);
+    return { handled: true, value: { coins: def.coins, gems: def.gems, xp: def.xp } };
+  }
+
+  if (pathname === '/achievements' && method === 'GET') {
+    const value = achievementList(state, data);
+    saveState(state);
+    return { handled: true, value };
+  }
+
+  const achievementClaimMatch = pathname.match(/^\/achievements\/(\d+)\/claim$/);
+  if (achievementClaimMatch && method === 'POST') {
+    const def = ACHIEVEMENTS.find((achievement) => achievement.id === Number(achievementClaimMatch[1]));
+    if (!def) fail('Succès introuvable', 404);
+    if (state.achievementClaims[def.code]) fail('Récompense déjà réclamée.');
+    if (soloMetric(state, data, def.metric) < def.target) fail('Succès non débloqué.');
+    state.achievementClaims[def.code] = true;
+    if (!state.unlockedAchievements[def.code]) state.unlockedAchievements[def.code] = nowIso();
+    state.coins += def.coins;
+    state.gems += def.gems;
+    addXp(state, def.xp);
+    saveState(state);
+    return { handled: true, value: { coins: def.coins, gems: def.gems, xp: def.xp } };
   }
 
   return { handled: false };

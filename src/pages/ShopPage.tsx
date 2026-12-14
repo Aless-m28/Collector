@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Booster } from '@shared/types';
 import { RARITY } from '@shared/config';
@@ -26,6 +26,19 @@ export default function ShopPage() {
 
   const boosters = (data ?? []).filter((booster) => category === 'all' || booster.category === category);
   const freeBooster = (data ?? []).find((booster) => (booster.freePerDay ?? 0) > 0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const freeNextAt = freeBooster?.freeNextAt ?? null;
+  const freeCharges = freeBooster?.freeCharges ?? 0;
+  const freeMax = freeBooster?.freeMaxCharges ?? 10;
+  const freeSeconds = freeNextAt ? Math.max(0, Math.ceil((new Date(freeNextAt).getTime() - nowMs) / 1000)) : 0;
+  const freeWait = `${Math.floor(freeSeconds / 60)}:${String(freeSeconds % 60).padStart(2, '0')}`;
+
+  // The free bank refills on a timer: keep the countdown live.
+  useEffect(() => {
+    if (!freeNextAt) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [freeNextAt]);
 
   return (
     <div>
@@ -64,13 +77,15 @@ export default function ShopPage() {
                 <div className="display" style={{ fontSize: 22 }}>{freeBooster.name}</div>
                 <p className="small muted" style={{ marginTop: 3 }}>
                   {freeBooster.cardsPerPack} cartes offertes toutes les {freeBooster.freeCooldownMin ?? 10} minutes, sans coins ni gems.
+                  Maximum {freeMax} sceaux en réserve.
+                  {freeNextAt && freeCharges < freeMax ? ` Prochain dans ${freeWait}.` : ''}
                 </p>
               </div>
             </div>
             <span className="tag" style={{ color: 'var(--gold-soft)', borderColor: 'rgba(212,175,55,.4)' }}>
-              {freeBooster.freeAvailable === false
-                ? `Disponible dans ${Math.max(1, Math.ceil(((freeBooster.freeNextAt ? new Date(freeBooster.freeNextAt).getTime() : Date.now()) - Date.now()) / 60000))} min`
-                : 'Gratuit · ouvrir maintenant'}
+              {freeCharges > 0
+                ? `${freeCharges}/${freeMax} en réserve · ouvrir`
+                : `Réserve vide · dans ${freeWait}`}
             </span>
           </div>
         </Link>
@@ -109,7 +124,7 @@ export default function ShopPage() {
               <div className="booster-price" style={{ marginTop: 14 }}>
                 <div className="row" style={{ gap: 10 }}>
                   {(booster.freePerDay ?? 0) > 0 ? (
-                    <span className="price-pill"><Icon name="sparkle" size={12} style={{ color: 'var(--gold)' }} />Gratuit · toutes les {booster.freeCooldownMin ?? 10} min</span>
+                    <span className="price-pill"><Icon name="sparkle" size={12} style={{ color: 'var(--gold)' }} />Gratuit · {booster.freeCharges ?? 0}/{booster.freeMaxCharges ?? 10} en réserve</span>
                   ) : (
                     <>
                       {booster.priceCoins > 0 && <span className="price-pill"><span className="coin">◈</span>{booster.priceCoins.toLocaleString('fr-FR')}</span>}

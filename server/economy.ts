@@ -67,16 +67,46 @@ export function dateKey(date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
+/** Free opens never stack above this number. */
+export const FREE_BANK_MAX = 10;
+
 export interface FreeClaimState {
   free: boolean;
   available: boolean;
   nextAt: string | null;
   cooldownMinutes: number;
+  /** Whole free opens stored right now. */
+  charges: number;
+  maxCharges: number;
+}
+
+interface FreeBankRow {
+  charges: number;
+  updated_at: string;
 }
 
 /**
- * Free boosters use a rolling cooldown when `freeCooldownMin` is set, otherwise one open per day.
- * The last claim time is read from `free_claims`.
+ * Read the stored free opens and add the opens earned since the last update.
+ * One open is earned every `cooldownMinutes`, with `FREE_BANK_MAX` as the ceiling.
+ */
+function readFreeBank(userId: number, boosterId: number, cooldownMinutes: number): { charges: number; nextAt: string | null } {
+  const intervalMs = cooldownMinutes * 60_000;
+  let row = get<FreeBankRow>('SELECT charges, updated_at FROM free_banks WHERE user_id = ? AND booster_id = ?', userId, boosterId);
+  if (!row) {
+    // A new collector starts with one open ready.
+    const createdAt = now();
+    run('INSERT OR IGNORE INTO free_banks (user_id, booster_id, charges, updated_at) VALUES (?,?,?,?)', userId, boosterId, 1, createdAt);
+    row = { charges: 1, updated_at: createdAt };
+  }
+  const elapsed = Math.max(0, Date.now() - new Date(row.updated_at).getTime());
+  const stored = Math.min(FREE_BANK_MAX, Number(row.charges) + elapsed / intervalMs);
+  const charges = Math.floor(stored);
+  const nextAt = stored >= FREE_BANK_MAX ? null : new Date(Date.now() + (charges + 1 - stored) * intervalMs).toISOString();
+  return { charges, nextAt };
+}
+
+/**
+ * Free boosters stack on a recharge timer when `freeCooldownMin` is set, otherwise one open per day.
  */
 export function freeClaimState(
   userId: number,
@@ -85,24 +115,40 @@ export function freeClaimState(
   cooldownMinutes: number,
 ): FreeClaimState {
   if (freePerDay <= 0 && cooldownMinutes <= 0) {
-    return { free: false, available: false, nextAt: null, cooldownMinutes: 0 };
+    return { free: false, available: false, nextAt: null, cooldownMinutes: 0, charges: 0, maxCharges: 0 };
   }
   if (cooldownMinutes > 0) {
-    const last = get<{ claimed_at: string }>(
-      'SELECT claimed_at FROM free_claims WHERE user_id = ? AND booster_id = ? ORDER BY claimed_at DESC LIMIT 1',
-      userId, boosterId,
-    );
-    const nextMs = last ? new Date(last.claimed_at).getTime() + cooldownMinutes * 60_000 : 0;
-    if (nextMs > Date.now()) {
-      return { free: true, available: false, nextAt: new Date(nextMs).toISOString(), cooldownMinutes };
-    }
-    return { free: true, available: true, nextAt: null, cooldownMinutes };
+    const bank = readFreeBank(userId, boosterId, cooldownMinutes);
+    return {
+      free: true,
+      available: bank.charges >= 1,
+      nextAt: bank.nextAt,
+      cooldownMinutes,
+      charges: bank.charges,
+      maxCharges: FREE_BANK_MAX,
+    };
   }
   const claimed = get(
     'SELECT 1 AS x FROM free_claims WHERE user_id = ? AND booster_id = ? AND day_key = ?',
     userId, boosterId, dateKey(),
   );
-  return { free: true, available: !claimed, nextAt: null, cooldownMinutes: 0 };
+  return { free: true, available: !claimed, nextAt: null, cooldownMinutes: 0, charges: claimed ? 0 : 1, maxCharges: 1 };
+}
+
+/** Use one stored free open. Call inside the opening transaction. */
+export function consumeFreeCharge(userId: number, boosterId: number, cooldownMinutes: number): boolean {
+  if (cooldownMinutes <= 0) return true;
+  const intervalMs = cooldownMinutes * 60_000;
+  const row = get<FreeBankRow>('SELECT charges, updated_at FROM free_banks WHERE user_id = ? AND booster_id = ?', userId, boosterId);
+  if (!row) return false;
+  const elapsed = Math.max(0, Date.now() - new Date(row.updated_at).getTime());
+  const stored = Math.min(FREE_BANK_MAX, Number(row.charges) + elapsed / intervalMs);
+  if (stored < 1) return false;
+  run(
+    'UPDATE free_banks SET charges = ?, updated_at = ? WHERE user_id = ? AND booster_id = ?',
+    stored - 1, now(), userId, boosterId,
+  );
+  return true;
 }
 
 export function weekKey(date = new Date()): string {

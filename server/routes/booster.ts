@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { all, get, now, run, tx } from '../db';
 import { requireAuth, rateLimit } from '../auth';
-import { addXp, bumpEvent, bumpMissions, checkAchievements, credit, dateKey, debit, freeClaimState, logActivity } from '../economy';
+import { addXp, bumpEvent, bumpMissions, checkAchievements, consumeFreeCharge, credit, dateKey, debit, freeClaimState, logActivity } from '../economy';
 import { CARD_COLUMNS, CARD_FROM, mapCard } from '../queries';
 import type { PackCardResult, Rarity } from '../../shared/types';
 
@@ -100,7 +100,7 @@ boosterRouter.post('/boosters/:slug/open', requireAuth, rateLimit('booster', 30,
       : 0;
     res.status(400).json({
       error: freeState.cooldownMinutes > 0
-        ? `Sceau gratuit déjà ouvert. Reviens dans ${minutes} min.`
+        ? `Aucun sceau gratuit en réserve. Le prochain arrive dans ${minutes} min.`
         : 'Sceau gratuit déjà ouvert aujourd’hui. Reviens demain.',
     });
     return;
@@ -136,6 +136,9 @@ boosterRouter.post('/boosters/:slug/open', requireAuth, rateLimit('booster', 30,
         userId, booster.id, Number(booster.free_per_day ?? 0), Number(booster.free_cooldown_min ?? 0),
       );
       if (!check.available) throw Object.assign(new Error('Sceau gratuit pas encore disponible.'), { status: 400 });
+      if (!consumeFreeCharge(userId, booster.id, Number(booster.free_cooldown_min ?? 0))) {
+        throw Object.assign(new Error('Sceau gratuit pas encore disponible.'), { status: 400 });
+      }
       const claimedAt = now();
       const slot = `${dateKey()}#${claimedAt}#${Math.random().toString(36).slice(2, 8)}`;
       run(

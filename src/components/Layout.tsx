@@ -53,6 +53,13 @@ const STATIC_NAV: { group: string; items: NavEntry[] }[] = [
     ],
   },
   {
+    group: 'Progression',
+    items: [
+      { to: '/missions', label: 'Missions', icon: 'target' },
+      { to: '/achievements', label: 'Succès', icon: 'star' },
+    ],
+  },
+  {
     group: 'La Sphère',
     items: [
       { to: '/catalog', label: 'Tous les univers', icon: 'compass' },
@@ -83,8 +90,9 @@ export function Layout() {
   const mobileItems = STATIC_DEMO
     ? [
         { to: '/boosters', icon: 'pack', label: 'Boosters', end: true },
+        { to: '/missions', icon: 'target', label: 'Missions' },
+        { to: '/achievements', icon: 'star', label: 'Succès' },
         { to: '/collection', icon: 'cards', label: 'Collection' },
-        { to: '/market', icon: 'market', label: 'Marché' },
       ]
     : [
         { to: '/', icon: 'home', label: 'Accueil', end: true },

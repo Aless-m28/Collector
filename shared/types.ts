@@ -167,6 +167,10 @@ export interface Booster {
   freeAvailable?: boolean;
   /** ISO time of the next free open when the cooldown is running. */
   freeNextAt?: string | null;
+  /** Free opens stored right now. */
+  freeCharges?: number;
+  /** Upper bound of the free-open storage. */
+  freeMaxCharges?: number;
   featuredWork?: { slug: string; name: string } | null;
 }
 
