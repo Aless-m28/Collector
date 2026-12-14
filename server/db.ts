@@ -99,6 +99,8 @@ export function initSchema(): void {
     glyph TEXT NOT NULL DEFAULT '◈',
     image_url TEXT,
     source_url TEXT,
+    image_credit TEXT,
+    image_source TEXT,
     created_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_works_kind ON works(kind);
@@ -116,6 +118,8 @@ export function initSchema(): void {
     palette_accent TEXT NOT NULL DEFAULT '#3aa0ff',
     glyph TEXT NOT NULL DEFAULT '◈',
     image_url TEXT,
+    image_credit TEXT,
+    image_source TEXT,
     sort_order INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL
   );
@@ -136,6 +140,8 @@ export function initSchema(): void {
     art_seed TEXT NOT NULL,
     template TEXT NOT NULL DEFAULT 'origin',
     image_url TEXT,
+    image_credit TEXT,
+    image_source TEXT,
     event_id INTEGER,
     created_at TEXT NOT NULL
   );
@@ -453,6 +459,10 @@ function migrate(): void {
   ensureColumn('boosters', 'free_per_day', 'INTEGER NOT NULL DEFAULT 0');
   ensureColumn('boosters', 'free_cooldown_min', 'INTEGER NOT NULL DEFAULT 0');
   ensureColumn('missions', 'difficulty', 'INTEGER NOT NULL DEFAULT 1');
+  for (const table of ['works', 'characters', 'cards']) {
+    ensureColumn(table, 'image_credit', 'TEXT');
+    ensureColumn(table, 'image_source', 'TEXT');
+  }
   // Rename the old Resistance table and its mission/achievement codes once.
   try {
     if (get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'resistance_purges'")) {

@@ -5,6 +5,7 @@ import { RARITIES, RARITY, ROLE_LABEL, WORK_KIND_LABEL } from '@shared/config';
 import { useApi, useDocumentTitle } from '../lib/api';
 import { STATIC_DEMO } from '../lib/staticData';
 import { characterArtSvg } from '../lib/art';
+import { imageCredit } from '../lib/images';
 import { ArtImage } from '../components/ArtImage';
 import { CardTile } from '../components/CardTile';
 import { Empty, ErrorBox, Icon, Loading, Progress } from '../components/ui';
@@ -59,6 +60,11 @@ export default function CharacterDetailPage() {
               <Link to={`/universe/${character.work.slug}`} className="tag">Univers · {character.work.name}</Link>
               <span className="tag">Popularité {character.popularity}/100</span>
               <span className="tag">{STATIC_DEMO ? `${character.cardCount} cartes au catalogue` : `${character.ownedCards}/${character.cardCount} cartes possédées`}</span>
+              {character.imageUrl && (character.imageSource ? (
+                <a className="tag" href={character.imageSource} target="_blank" rel="noreferrer" title="Voir la source et la licence de l’image">Image · {character.imageCredit || imageCredit(character.imageUrl)}</a>
+              ) : (
+                <span className="tag">Image · {character.imageCredit || imageCredit(character.imageUrl)}</span>
+              ))}
             </div>
             {STATIC_DEMO ? (
               <div className="tag" style={{ marginTop: 22 }}><Icon name="lock" size={13} /> Fiche en lecture seule</div>

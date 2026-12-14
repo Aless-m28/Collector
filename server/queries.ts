@@ -4,7 +4,7 @@ import { RARITIES, VARIANTS } from '../shared/config';
 
 export const CARD_COLUMNS = `
   c.id, c.name, c.description, c.rarity, c.variant, c.edition, c.serial_max, c.value, c.art_seed,
-  c.character_id, c.work_id, c.event_id, c.image_url, c.template,
+  c.character_id, c.work_id, c.event_id, c.image_url, c.image_credit, c.image_source, c.template,
   ch.name AS character_name, ch.slug AS character_slug,
   COALESCE(ch.palette_primary, w.palette_primary) AS palette_primary,
   COALESCE(ch.palette_secondary, w.palette_secondary) AS palette_secondary,
@@ -44,6 +44,8 @@ export function mapCard(row: any): Card {
     workSlug: row.work_slug,
     workKind: row.work_kind as WorkKind,
     imageUrl: row.image_url ?? null,
+    imageCredit: row.image_credit ?? null,
+    imageSource: row.image_source ?? null,
     ...(row.owned !== undefined ? { owned: Number(row.owned) } : {}),
     ...(row.favorite !== undefined ? { favorite: row.favorite === 1 } : {}),
     ...(row.user_card_id ? { userCardId: row.user_card_id } : {}),

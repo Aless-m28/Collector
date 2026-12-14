@@ -123,7 +123,7 @@ export default function CardDetailPage() {
         <div className="card-stage">
           <Card3D card={card} staticArt={staticVisuals} />
           <div className="row-between" style={{ marginTop: 12 }}>
-            <span className="stage-hint" style={{ position: 'static' }}>{staticVisuals ? (card.imageUrl ? 'Image externe · édition collector' : 'Illustration originale · édition collector') : 'Glisse pour tourner · vue 3D temps réel'}</span>
+            <span className="stage-hint" style={{ position: 'static' }}>{staticVisuals ? (card.imageUrl ? 'Image libre de droits · édition collector' : 'Illustration originale · édition collector') : 'Glisse pour tourner · vue 3D temps réel'}</span>
             {STATIC_DEMO ? (
               <span className="tag"><Icon name="lock" size={13} /> Lecture seule</span>
             ) : (
@@ -148,7 +148,11 @@ export default function CardDetailPage() {
               <span className="tag">{VARIANT[card.variant].label}</span>
               {card.serialMax && <span className="tag" style={{ color: 'var(--gold-soft)' }}>Série limitée {card.serialMax}</span>}
               {STATIC_DEMO ? <span className="tag"><Icon name="lock" size={12} /> Démo statique</span> : <span className="tag">{data.copies.length > 0 ? `Possédée ×${data.copies.length}` : 'Non possédée'}</span>}
-              {card.imageUrl && <span className="tag">Image · {imageCredit(card.imageUrl)}</span>}
+              {card.imageUrl && (card.imageSource ? (
+                <a className="tag" href={card.imageSource} target="_blank" rel="noreferrer" title="Voir la source et la licence de l’image">Image · {card.imageCredit || imageCredit(card.imageUrl)}</a>
+              ) : (
+                <span className="tag">Image · {card.imageCredit || imageCredit(card.imageUrl)}</span>
+              ))}
             </div>
             <p className="muted" style={{ lineHeight: 1.7 }}>{card.description}</p>
           </div>

@@ -3,9 +3,16 @@ import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { run, tx } from './db';
 
-interface ImageManifest {
+export interface ImageCreditMeta {
+  author?: string;
+  license?: string;
+  source?: string;
+}
+
+export interface ImageManifest {
   works?: Record<string, string>;
   characters?: Record<string, string>;
+  credits?: Record<string, ImageCreditMeta>;
 }
 
 let cached: ImageManifest | null = null;
@@ -24,6 +31,7 @@ function merge(base: ImageManifest, extra: ImageManifest): ImageManifest {
   return {
     works: { ...(base.works ?? {}), ...(extra.works ?? {}) },
     characters: { ...(base.characters ?? {}), ...(extra.characters ?? {}) },
+    credits: { ...(base.credits ?? {}), ...(extra.credits ?? {}) },
   };
 }
 
@@ -51,9 +59,17 @@ function validUrl(url: unknown): url is string {
   }
 }
 
+function creditFields(manifest: ImageManifest, url: string): [string | null, string | null] {
+  const meta = manifest.credits?.[url];
+  if (!meta) return [null, null];
+  const label = [meta.author, meta.license].filter(Boolean).join(' · ');
+  return [label || null, meta.source ?? null];
+}
+
 /**
- * Apply the committed image manifest without overwriting images added by an admin.
- * Works for a fresh seed and for an existing database (called after catalogue sync).
+ * Apply the committed free-image manifest to the catalogue.
+ * Works, characters and cards are aligned on openly licensed images with their
+ * author/licence credit and source page. Safe to call after every seed/sync.
  */
 export function applyImageManifest(): { works: number; characters: number; cards: number } {
   const manifest = readManifest();
@@ -67,41 +83,38 @@ export function applyImageManifest(): { works: number; characters: number; cards
 
   tx(() => {
     for (const [slug, url] of works) {
+      const [credit, source] = creditFields(manifest, url);
       changedWorks += run(
-        "UPDATE works SET image_url = ? WHERE slug = ? AND (image_url IS NULL OR image_url = '')",
-        url, slug,
+        'UPDATE works SET image_url = ?, image_credit = ?, image_source = ? WHERE slug = ?',
+        url, credit, source, slug,
       ).changes;
     }
     for (const [slug, url] of characters) {
+      const [credit, source] = creditFields(manifest, url);
       changedCharacters += run(
-        "UPDATE characters SET image_url = ? WHERE slug = ? AND (image_url IS NULL OR image_url = '')",
-        url, slug,
+        'UPDATE characters SET image_url = ?, image_credit = ?, image_source = ? WHERE slug = ?',
+        url, credit, source, slug,
       ).changes;
     }
     changedCards += run(
       `UPDATE cards
-       SET image_url = (SELECT ch.image_url FROM characters ch WHERE ch.id = cards.character_id)
-       WHERE character_id IS NOT NULL
-         AND (image_url IS NULL OR image_url = '')
-         AND EXISTS (
-           SELECT 1 FROM characters ch
-           WHERE ch.id = cards.character_id AND ch.image_url IS NOT NULL AND ch.image_url != ''
-         )`,
-    ).changes;
-    changedCards += run(
-      `UPDATE cards
-       SET image_url = (SELECT w.image_url FROM works w WHERE w.id = cards.work_id)
-       WHERE character_id IS NULL
-         AND (image_url IS NULL OR image_url = '')
-         AND EXISTS (
-           SELECT 1 FROM works w
-           WHERE w.id = cards.work_id AND w.image_url IS NOT NULL AND w.image_url != ''
-         )`,
+       SET image_url = COALESCE(
+             (SELECT ch.image_url FROM characters ch WHERE ch.id = cards.character_id),
+             (SELECT w.image_url FROM works w WHERE w.id = cards.work_id)
+           ),
+           image_credit = COALESCE(
+             (SELECT ch.image_credit FROM characters ch WHERE ch.id = cards.character_id),
+             (SELECT w.image_credit FROM works w WHERE w.id = cards.work_id)
+           ),
+           image_source = COALESCE(
+             (SELECT ch.image_source FROM characters ch WHERE ch.id = cards.character_id),
+             (SELECT w.image_source FROM works w WHERE w.id = cards.work_id)
+           )`,
     ).changes;
   });
 
   if (changedWorks || changedCharacters || changedCards) {
-    console.log(`[collector] images : ${changedWorks} univers, ${changedCharacters} personnages, ${changedCards} cartes`);
+    console.log(`[collector] images libres : ${changedWorks} univers, ${changedCharacters} personnages, ${changedCards} cartes`);
   }
   return { works: changedWorks, characters: changedCharacters, cards: changedCards };
 }

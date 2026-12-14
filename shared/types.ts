@@ -44,6 +44,8 @@ export interface Work {
   palette: Palette;
   glyph: string;
   imageUrl: string | null;
+  imageCredit?: string | null;
+  imageSource?: string | null;
   totalCards: number;
   ownedCards: number;
   characterCount: number;
@@ -60,6 +62,8 @@ export interface Character {
   palette: Palette;
   glyph: string;
   imageUrl: string | null;
+  imageCredit?: string | null;
+  imageSource?: string | null;
   work: {
     id: number;
     slug: string;
@@ -91,6 +95,8 @@ export interface Card {
   workSlug: string;
   workKind: WorkKind;
   imageUrl: string | null;
+  imageCredit?: string | null;
+  imageSource?: string | null;
   owned?: number;
   copies?: number;
   favorite?: boolean;

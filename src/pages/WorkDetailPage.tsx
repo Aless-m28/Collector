@@ -6,6 +6,7 @@ import { api, useApi, useDocumentTitle } from '../lib/api';
 import { STATIC_DEMO } from '../lib/staticData';
 import { useApp } from '../store';
 import { workArtSvg } from '../lib/art';
+import { imageCredit } from '../lib/images';
 import { ArtImage } from '../components/ArtImage';
 import { CardTile } from '../components/CardTile';
 import { CharacterTile, Empty, ErrorBox, Icon, Loading, Progress, SectionHead, Stat, Tabs } from '../components/ui';
@@ -92,6 +93,11 @@ export default function WorkDetailPage() {
               {work.year && <span className="tag">Depuis {work.year}</span>}
               {work.genre && <span className="tag">{work.genre}</span>}
               {work.franchise && <span className="tag">Franchise · {work.franchise}</span>}
+              {work.imageUrl && (work.imageSource ? (
+                <a className="tag" href={work.imageSource} target="_blank" rel="noreferrer" title="Voir la source et la licence de l’image">Image · {work.imageCredit || imageCredit(work.imageUrl)}</a>
+              ) : (
+                <span className="tag">Image · {work.imageCredit || imageCredit(work.imageUrl)}</span>
+              ))}
             </div>
             <div className="row-between wrap" style={{ gap: 16, alignItems: 'flex-end' }}>
               <div>

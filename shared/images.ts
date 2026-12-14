@@ -11,10 +11,12 @@ export function imageCredit(url: string | null | undefined): string | null {
   try {
     const host = new URL(url).hostname.replace(/^www\./, '');
     if (host === 's4.anilist.co') return 'AniList';
-    if (host.endsWith('wikimedia.org') || host === 'wikipedia.org') return 'Wikipédia';
+    if (host.endsWith('wikimedia.org') || host === 'wikipedia.org') return 'Wikimedia Commons';
+    if (host.endsWith('openverse.org')) return 'Openverse';
+    if (host.endsWith('staticflickr.com') || host === 'flickr.com') return 'Flickr';
     if (host.endsWith('myanimelist.net')) return 'MyAnimeList';
     if (host.endsWith('fandom.com') || host === 'static.wikia.nocookie.net') return 'Fandom';
-    return 'Source externe';
+    return 'Source libre';
   } catch {
     return 'Source externe';
   }
