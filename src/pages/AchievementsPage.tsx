@@ -28,6 +28,10 @@ const METRIC_ICON: Record<string, string> = {
   forge_crafts: 'flame',
   melted_cards: 'refresh',
   shards_earned: 'sparkle',
+  expeditions_done: 'compass',
+  expeditions_won: 'compass',
+  talent_levels: 'sparkle',
+  pass_claimed: 'star',
 };
 
 export default function AchievementsPage() {

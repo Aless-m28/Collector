@@ -30,6 +30,7 @@ const BoosterPage = lazy(() => import('./pages/BoosterPage'));
 const CardDetailPage = lazy(() => import('./pages/CardDetailPage'));
 const SoloHomePage = lazy(() => import('./pages/SoloHomePage'));
 const ForgePage = lazy(() => import('./pages/ForgePage'));
+const HQPage = lazy(() => import('./pages/HQPage'));
 
 const Router = STATIC_DEMO ? HashRouter : BrowserRouter;
 
@@ -158,6 +159,7 @@ function StaticRoutes() {
         <Route path="/shop" element={<Page><ShopPage /></Page>} />
         <Route path="/boosters" element={<Page><ShopPage /></Page>} />
         <Route path="/forge" element={<Page label="Allumage de la Forge"><ForgePage /></Page>} />
+        <Route path="/hq" element={<Page label="Allumage du Quartier Général"><HQPage /></Page>} />
         <Route path="/open/:slug" element={<Page label="Préparation du sceau"><BoosterPage /></Page>} />
         <Route path="/missions" element={<Page><MissionsPage /></Page>} />
         <Route path="/achievements" element={<Page><AchievementsPage /></Page>} />

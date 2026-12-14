@@ -132,8 +132,7 @@ export default function ForgePage() {
           <div className="notice" style={{ marginBottom: 18 }}>
             <Icon name="sparkle" size={16} style={{ flex: 'none', marginTop: 1 }} />
             <span>
-              Une carte forgeable coûte de {SHARD} {FORGE_CRAFT.common.toLocaleString('fr-FR')} à {SHARD} {FORGE_CRAFT.secret.toLocaleString('fr-FR')} éclats selon sa rareté.
-              Les cartes à série numérotée restent exclusives aux boosters.
+                            Une carte forgeable coûte de {SHARD} {FORGE_CRAFT.common.toLocaleString('fr-FR')} à {SHARD} {FORGE_CRAFT.secret.toLocaleString('fr-FR')} éclats selon sa rareté, avant les réductions du QG. Les cartes à série numérotée restent exclusives aux boosters.
             </span>
           </div>
 

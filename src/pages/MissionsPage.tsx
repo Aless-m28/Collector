@@ -3,6 +3,7 @@ import type { Mission } from '@shared/types';
 import { timeLeft } from '@shared/config';
 import { api, useApi, useDocumentTitle } from '../lib/api';
 import { useApp } from '../store';
+import { STATIC_DEMO } from '../lib/staticData';
 import { Empty, ErrorBox, Icon, Loading, Progress, Stat, Tabs } from '../components/ui';
 
 type MissionRow = Mission & { readyToClaim?: boolean };
@@ -196,8 +197,9 @@ export default function MissionsPage() {
           <div className="notice" style={{ marginTop: 22 }}>
             <Icon name="info" size={16} style={{ flex: 'none', marginTop: 1 }} />
             <div>
-              Les missions se valident automatiquement depuis le serveur. Aucune progression n’est calculée dans ton navigateur :
-              les récompenses sont vérifiées au moment de la réclamation.
+              {STATIC_DEMO
+                ? 'En mode solo, la progression des missions est enregistrée dans ce navigateur. Chaque récompense est vérifiée au moment de la réclamation.'
+                : 'Les missions se valident automatiquement depuis le serveur. Aucune progression n’est calculée dans ton navigateur : les récompenses sont vérifiées au moment de la réclamation.'}
             </div>
           </div>
         </>

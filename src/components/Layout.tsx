@@ -47,6 +47,7 @@ const STATIC_NAV: { group: string; items: NavEntry[] }[] = [
     group: "L'atelier",
     items: [
       { to: '/', label: 'Accueil', icon: 'home', end: true },
+      { to: '/hq', label: 'QG Solo', icon: 'compass' },
       { to: '/boosters', label: 'Boosters', icon: 'pack' },
       { to: '/forge', label: 'La Forge', icon: 'flame' },
       { to: '/market', label: 'Marketplace', icon: 'market' },
@@ -93,7 +94,7 @@ export function Layout() {
     ? [
         { to: '/', icon: 'home', label: 'Accueil', end: true },
         { to: '/boosters', icon: 'pack', label: 'Boosters' },
-        { to: '/missions', icon: 'target', label: 'Missions' },
+        { to: '/hq', icon: 'compass', label: 'QG' },
         { to: '/collection', icon: 'cards', label: 'Collection' },
       ]
     : [
@@ -214,7 +215,7 @@ export function Layout() {
                   <Avatar user={user} />
                   <div className="grow">
                     <div className="name clamp-1">{user?.username}</div>
-                    <div className="level">MODE SOLO · NIVEAU {user?.level}</div>
+                    <div className="level">MODE PRINCIPAL · NIVEAU {user?.level}</div>
                   </div>
                   <Icon name="sparkle" size={14} style={{ color: 'var(--gold)' }} />
                 </div>
@@ -328,7 +329,7 @@ export function Layout() {
             {STATIC_DEMO && (
               <div className="notice" style={{ marginBottom: 18 }}>
                 <Icon name="info" size={15} />
-                <span>Mode solo : boosters, marché et collection fonctionnent sans serveur. Ta progression est sauvegardée dans ce navigateur.</span>
+                <span>Mode principal : boosters, marché, QG et collection fonctionnent sans serveur. Ta progression est sauvegardée dans ce navigateur.</span>
               </div>
             )}
             <Outlet />
@@ -456,7 +457,7 @@ function SearchPalette() {
       {query.trim().length < 2 && (
         <div className="row wrap" style={{ gap: 6 }}>
           {(STATIC_DEMO
-            ? [['Boutique', '/shop'], ['Boosters', '/open/multivers-eclate'], ['Marché', '/market'], ['Collection', '/collection'], ['Anime', '/catalog/anime'], ['Manga', '/catalog/manga'], ['Jeux vidéo', '/catalog/games'], ['Personnages', '/catalog/anime-characters']]
+            ? [['QG Solo', '/hq'], ['Boutique', '/shop'], ['Boosters', '/open/multivers-eclate'], ['Marché', '/market'], ['Collection', '/collection'], ['Anime', '/catalog/anime'], ['Manga', '/catalog/manga'], ['Jeux vidéo', '/catalog/games'], ['Personnages', '/catalog/anime-characters']]
             : [['Anime', '/catalog/anime'], ['Manga', '/catalog/manga'], ['Jeux vidéo', '/catalog/games'], ['Personnages', '/catalog/anime-characters'], ['Marketplace', '/market'], ['Collection', '/collection']]
           ).map(([label, path]) => (
             <button key={path} className="chip" onClick={() => go(path)}>{label}</button>

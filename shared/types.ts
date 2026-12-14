@@ -459,6 +459,117 @@ export interface TradeOffer {
   mine: 'incoming' | 'outgoing';
 }
 
+export type SoloTalentCode = 'fortune' | 'alchemy' | 'scholar' | 'scout' | 'hoard' | 'smith';
+
+export interface SoloExpeditionTemplate {
+  code: string;
+  name: string;
+  description: string;
+  durationMin: number;
+  minPower: number;
+  rewardCoins: number;
+  rewardGems: number;
+  rewardShards: number;
+  rewardXp: number;
+}
+
+export interface SoloExpeditionTeamCard {
+  userCardId: number;
+  cardId: number;
+  name: string;
+  rarity: Rarity;
+  variant: Variant;
+  workName: string;
+  imageUrl: string | null;
+  glyph: string;
+  palette: Palette;
+}
+
+export interface SoloExpedition {
+  id: number;
+  templateCode: string;
+  templateName: string;
+  description: string;
+  startedAt: string;
+  endsAt: string;
+  durationMin: number;
+  power: number;
+  chance: number;
+  rewardCoins: number;
+  rewardGems: number;
+  rewardShards: number;
+  rewardXp: number;
+  team: SoloExpeditionTeamCard[];
+}
+
+export interface SoloExpeditionResult {
+  success: boolean;
+  coins: number;
+  gems: number;
+  shards: number;
+  xp: number;
+  message: string;
+}
+
+export interface SoloTalent {
+  code: SoloTalentCode;
+  name: string;
+  description: string;
+  icon: string;
+  level: number;
+  maxLevel: number;
+  effect: string;
+  nextEffect: string;
+  costCoins: number;
+  costGems: number;
+  maxed: boolean;
+}
+
+export interface SoloPassTier {
+  id: number;
+  code: string;
+  title: string;
+  description: string;
+  metric: string;
+  target: number;
+  progress: number;
+  claimed: boolean;
+  rewardCoins: number;
+  rewardGems: number;
+  rewardShards: number;
+  rewardXp: number;
+}
+
+export interface SoloHQStats {
+  packsOpened: number;
+  freePacks: number;
+  forgeCrafts: number;
+  meltedCards: number;
+  shardsEarned: number;
+  expeditionsDone: number;
+  expeditionsWon: number;
+  dailyStreak: number;
+  uniqueCards: number;
+  completion: number;
+  totalValue: number;
+  talentLevels: number;
+}
+
+export interface SoloHQView {
+  coins: number;
+  gems: number;
+  shards: number;
+  level: number;
+  xpIntoLevel: number;
+  xpForNext: number;
+  expedition: SoloExpedition | null;
+  templates: SoloExpeditionTemplate[];
+  roster: SoloExpeditionTeamCard[];
+  talents: SoloTalent[];
+  pass: SoloPassTier[];
+  stats: SoloHQStats;
+}
+
 export interface AdminStats {
   users: number;
   cards: number;

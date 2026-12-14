@@ -1,7 +1,7 @@
 import type {
-  Achievement, Booster, Card, CollectionStats, DailyState, ForgeCardList, ForgeGroup, ForgeSummary, Listing, Mission, PackBatchResult, PackCardResult, PackOpening, Rarity, User, WorkCompletion,
+  Achievement, Booster, Card, CollectionStats, DailyState, ForgeCardList, ForgeGroup, ForgeSummary, Listing, Mission, PackBatchResult, PackCardResult, PackOpening, Rarity, SoloExpedition, SoloExpeditionResult, SoloExpeditionTeamCard, SoloExpeditionTemplate, SoloHQStats, SoloHQView, SoloPassTier, SoloTalent, SoloTalentCode, User, WorkCompletion,
 } from '@shared/types';
-import { DAILY_REWARDS, FORGE_CRAFT, FORGE_MELT, MAX_BATCH_OPEN, RARITIES, SECRET_CODES, levelFromXp } from '@shared/config';
+import { DAILY_REWARDS, FORGE_CRAFT, FORGE_MELT, MAX_BATCH_OPEN, RARITIES, RARITY, SECRET_CODES, levelFromXp } from '@shared/config';
 import type { StaticData } from './staticData';
 
 /**
@@ -64,6 +64,20 @@ interface SoloTransaction {
   createdAt: string;
 }
 
+interface SoloExpeditionState {
+  id: number;
+  templateCode: string;
+  startedAt: string;
+  endsAt: string;
+  cardIds: number[];
+  power: number;
+  chance: number;
+  rewardCoins: number;
+  rewardGems: number;
+  rewardShards: number;
+  rewardXp: number;
+}
+
 interface SoloState {
   version: 1;
   coins: number;
@@ -98,6 +112,14 @@ interface SoloState {
   meltedCards: number;
   shardsEarned: number;
   daily: { lastClaimDay: string | null; streak: number };
+  /** One expedition at a time, resolved when the player comes back. */
+  expedition: SoloExpeditionState | null;
+  expeditionsDone: number;
+  expeditionsWon: number;
+  /** Permanent solo perks bought with coins and gems. */
+  talents: Partial<Record<SoloTalentCode, number>>;
+  /** Claimed steps of the solo progression track. */
+  passClaims: Record<string, boolean>;
 }
 
 interface SoloBoosterDef {
@@ -143,6 +165,59 @@ const SELLERS = [
   { name: 'Aether', avatar: '◈', color: '#d4af37' },
 ];
 
+interface SoloTalentDef {
+  code: SoloTalentCode;
+  name: string;
+  description: string;
+  icon: string;
+  maxLevel: number;
+  effect: (level: number) => string;
+}
+
+const TALENT_DEFS: SoloTalentDef[] = [
+  { code: 'fortune', name: 'Œil du destin', description: 'Chaque carte tirée peut être améliorée en Epic ou mieux.', icon: 'sparkle', maxLevel: 5, effect: (level) => (level > 0 ? `+${level * 3}% de chance d’épique` : 'Aucun bonus') },
+  { code: 'alchemy', name: 'Alchimie d’éclats', description: 'Les doublons fondus donnent plus d’éclats à la Forge.', icon: 'flame', maxLevel: 5, effect: (level) => (level > 0 ? `+${level * 6}% d’éclats à la fonte` : 'Aucun bonus') },
+  { code: 'scholar', name: 'Savoir ancien', description: 'Toutes les sources d’expérience donnent plus d’XP.', icon: 'book', maxLevel: 5, effect: (level) => (level > 0 ? `+${level * 6}% d’XP` : 'Aucun bonus') },
+  { code: 'scout', name: 'Éclaireur', description: 'Les expéditions du QG durent moins longtemps.', icon: 'compass', maxLevel: 5, effect: (level) => (level > 0 ? `-${level * 5}% de durée d’expédition` : 'Aucun bonus') },
+  { code: 'hoard', name: 'Réserve d’aube', description: 'Le Sceau de l’Aube stocke plus de charges gratuites.', icon: 'pack', maxLevel: 5, effect: (level) => (level > 0 ? `+${level} sceau gratuit stockable` : 'Aucun bonus') },
+  { code: 'smith', name: 'Marteau du forgeur', description: 'Les cartes coûtent moins d’éclats à forger.', icon: 'shield', maxLevel: 5, effect: (level) => (level > 0 ? `-${level * 4}% de coût à la Forge` : 'Aucun bonus') },
+];
+
+const EXPEDITIONS: SoloExpeditionTemplate[] = [
+  { code: 'patrol', name: 'Patrouille du seuil', description: 'Une reconnaissance courte aux frontières du multivers.', durationMin: 15, minPower: 2, rewardCoins: 140, rewardGems: 0, rewardShards: 10, rewardXp: 25 },
+  { code: 'rift', name: 'Faille instable', description: 'Une déchirure récente. Les éclats y sont encore chauds.', durationMin: 60, minPower: 5, rewardCoins: 520, rewardGems: 2, rewardShards: 30, rewardXp: 55 },
+  { code: 'ruins', name: 'Ruines du Nexus', description: 'Un ancien carrefour d’univers, gardé par des échos.', durationMin: 240, minPower: 9, rewardCoins: 1800, rewardGems: 6, rewardShards: 95, rewardXp: 140 },
+  { code: 'void', name: 'Croisade du Vide', description: 'L’expédition la plus longue. Peu en reviennent intacts.', durationMin: 480, minPower: 14, rewardCoins: 4800, rewardGems: 15, rewardShards: 260, rewardXp: 340 },
+];
+
+interface SoloPassDef {
+  id: number;
+  code: string;
+  title: string;
+  description: string;
+  metric: string;
+  target: number;
+  coins: number;
+  gems: number;
+  shards: number;
+  xp: number;
+}
+
+const PASS_TIERS: SoloPassDef[] = [
+  { id: 1, code: 'p_25', title: 'Première étagère', description: 'Posséder 25 cartes uniques.', metric: 'unique_cards', target: 25, coins: 500, gems: 5, shards: 0, xp: 60 },
+  { id: 2, code: 'p_packs10', title: 'Ouvreur de sceaux', description: 'Ouvrir 10 boosters.', metric: 'packs_opened', target: 10, coins: 400, gems: 0, shards: 100, xp: 50 },
+  { id: 3, code: 'p_forge1', title: 'Le marteau', description: 'Forger une carte à la Forge.', metric: 'forge_crafts', target: 1, coins: 300, gems: 3, shards: 0, xp: 45 },
+  { id: 4, code: 'p_melt10', title: 'Le creuset', description: 'Fondre 10 doublons en éclats.', metric: 'melted_cards', target: 10, coins: 350, gems: 0, shards: 150, xp: 55 },
+  { id: 5, code: 'p_level5', title: 'Collectionneur', description: 'Atteindre le niveau 5.', metric: 'level', target: 5, coins: 600, gems: 5, shards: 0, xp: 0 },
+  { id: 6, code: 'p_100', title: 'Cent pièces', description: 'Posséder 100 cartes uniques.', metric: 'unique_cards', target: 100, coins: 1200, gems: 12, shards: 250, xp: 160 },
+  { id: 7, code: 'p_works5', title: 'Cartographe', description: 'Compléter 5 univers.', metric: 'works_completed', target: 5, coins: 1500, gems: 15, shards: 0, xp: 180 },
+  { id: 8, code: 'p_exp1', title: 'Premier retour', description: 'Réussir une expédition du QG.', metric: 'expeditions_won', target: 1, coins: 800, gems: 5, shards: 100, xp: 100 },
+  { id: 9, code: 'p_forge10', title: 'Forge maîtresse', description: 'Forger 10 cartes.', metric: 'forge_crafts', target: 10, coins: 1200, gems: 8, shards: 300, xp: 140 },
+  { id: 10, code: 'p_250', title: 'Bibliothèque', description: 'Posséder 250 cartes uniques.', metric: 'unique_cards', target: 250, coins: 3000, gems: 30, shards: 1000, xp: 300 },
+  { id: 11, code: 'p_exp10', title: 'Vétéran du Vide', description: 'Réussir 10 expéditions.', metric: 'expeditions_won', target: 10, coins: 2500, gems: 25, shards: 500, xp: 260 },
+  { id: 12, code: 'p_1000', title: 'Le grand archiviste', description: 'Posséder 1 000 cartes uniques.', metric: 'unique_cards', target: 1000, coins: 10000, gems: 100, shards: 5000, xp: 1000 },
+];
+
 let memoryState: SoloState | null = null;
 
 function fail(message: string, status = 400): never {
@@ -186,6 +261,11 @@ function freshState(): SoloState {
     meltedCards: 0,
     shardsEarned: 0,
     daily: { lastClaimDay: null, streak: 0 },
+    expedition: null,
+    expeditionsDone: 0,
+    expeditionsWon: 0,
+    talents: {},
+    passClaims: {},
   };
 }
 
@@ -197,7 +277,14 @@ function loadState(): SoloState {
       const parsed = JSON.parse(raw) as SoloState;
       if (parsed && parsed.version === 1 && Array.isArray(parsed.copies)) {
         const base = freshState();
-        memoryState = { ...base, ...parsed, daily: { ...base.daily, ...(parsed.daily ?? {}) } };
+        memoryState = {
+          ...base,
+          ...parsed,
+          daily: { ...base.daily, ...(parsed.daily ?? {}) },
+          expedition: parsed.expedition ?? null,
+          talents: { ...base.talents, ...(parsed.talents ?? {}) },
+          passClaims: { ...base.passClaims, ...(parsed.passClaims ?? {}) },
+        };
         return memoryState;
       }
     }
@@ -266,9 +353,18 @@ function addCopy(state: SoloState, cardId: number, source: string, serial: numbe
   return copy;
 }
 
-function addXp(state: SoloState, amount: number): { leveledUp: boolean; level: number; coins: number; gems: number } {
-  state.xp += amount;
-  const before = levelFromXp(state.xp - amount).level;
+function talentLevel(state: SoloState, code: SoloTalentCode): number {
+  return Math.max(0, Math.min(5, state.talents[code] ?? 0));
+}
+
+function xpMultiplier(state: SoloState): number {
+  return 1 + 0.06 * talentLevel(state, 'scholar');
+}
+
+function addXp(state: SoloState, amount: number): { leveledUp: boolean; level: number; coins: number; gems: number; gained: number } {
+  const gained = Math.max(1, Math.round(amount * xpMultiplier(state)));
+  state.xp += gained;
+  const before = levelFromXp(state.xp - gained).level;
   const after = levelFromXp(state.xp).level;
   let coins = 0;
   let gems = 0;
@@ -278,7 +374,31 @@ function addXp(state: SoloState, amount: number): { leveledUp: boolean; level: n
   }
   state.coins += coins;
   state.gems += gems;
-  return { leveledUp: after > before, level: after, coins, gems };
+  return { leveledUp: after > before, level: after, coins, gems, gained };
+}
+
+function meltUnit(state: SoloState, rarity: Rarity): number {
+  return Math.max(1, Math.round(FORGE_MELT[rarity] * (1 + 0.06 * talentLevel(state, 'alchemy'))));
+}
+
+function forgeCostFor(state: SoloState, card: Card): number {
+  return Math.max(1, Math.round(FORGE_CRAFT[card.rarity] * (1 - 0.04 * talentLevel(state, 'smith'))));
+}
+
+function freeMaxCharges(state: SoloState): number {
+  return FREE_MAX_CHARGES + talentLevel(state, 'hoard');
+}
+
+function expeditionDuration(state: SoloState, minutes: number): number {
+  return Math.max(1, Math.round(minutes * (1 - 0.05 * talentLevel(state, 'scout'))));
+}
+
+function talentCost(level: number): { coins: number; gems: number } {
+  return { coins: 600 * Math.pow(2, level), gems: level >= 3 ? (level - 2) * 10 : 0 };
+}
+
+function talentTotal(state: SoloState): number {
+  return TALENT_DEFS.reduce((sum, def) => sum + talentLevel(state, def.code), 0);
 }
 
 function seedStarterCards(state: SoloState, data: StaticData): void {
@@ -492,7 +612,7 @@ function boosterView(def: SoloBoosterDef, state: SoloState, data: StaticData): B
     freeAvailable: bank ? bank.whole >= 1 : undefined,
     freeNextAt: bank?.nextAt ?? null,
     freeCharges: bank?.whole ?? 0,
-    freeMaxCharges: bank ? FREE_MAX_CHARGES : 0,
+    freeMaxCharges: bank ? freeMaxCharges(state) : 0,
     featuredWork: featured ? { slug: featured.slug, name: featured.name } : null,
   };
 }
@@ -505,9 +625,10 @@ function isFreeBooster(def: SoloBoosterDef): boolean {
 function freeBankState(state: SoloState): { whole: number; nextAt: string | null } {
   const intervalMs = FREE_COOLDOWN_MIN * 60_000;
   const elapsed = Math.max(0, Date.now() - new Date(state.freeBank.updatedAt).getTime());
-  const stored = Math.min(FREE_MAX_CHARGES, state.freeBank.charges + elapsed / intervalMs);
+  const cap = freeMaxCharges(state);
+  const stored = Math.min(cap, state.freeBank.charges + elapsed / intervalMs);
   const whole = Math.floor(stored);
-  const nextAt = stored >= FREE_MAX_CHARGES ? null : new Date(Date.now() + (whole + 1 - stored) * intervalMs).toISOString();
+  const nextAt = stored >= cap ? null : new Date(Date.now() + (whole + 1 - stored) * intervalMs).toISOString();
   return { whole, nextAt };
 }
 
@@ -515,7 +636,7 @@ function freeBankState(state: SoloState): { whole: number; nextAt: string | null
 function consumeFreeCharge(state: SoloState): boolean {
   const intervalMs = FREE_COOLDOWN_MIN * 60_000;
   const elapsed = Math.max(0, Date.now() - new Date(state.freeBank.updatedAt).getTime());
-  const stored = Math.min(FREE_MAX_CHARGES, state.freeBank.charges + elapsed / intervalMs);
+  const stored = Math.min(freeMaxCharges(state), state.freeBank.charges + elapsed / intervalMs);
   if (stored < 1) return false;
   state.freeBank = { charges: stored - 1, updatedAt: nowIso() };
   return true;
@@ -637,7 +758,7 @@ function forgeSummary(state: SoloState, data: StaticData): ForgeSummary {
     const group = byCard.get(entry.card.id);
     if (group) {
       group.extra += 1;
-      group.total += FORGE_MELT[entry.card.rarity];
+      group.total += meltUnit(state, entry.card.rarity);
     } else {
       byCard.set(entry.card.id, {
         cardId: entry.card.id,
@@ -646,8 +767,8 @@ function forgeSummary(state: SoloState, data: StaticData): ForgeSummary {
         workName: entry.card.workName,
         imageUrl: entry.card.imageUrl,
         extra: 1,
-        unit: FORGE_MELT[entry.card.rarity],
-        total: FORGE_MELT[entry.card.rarity],
+        unit: meltUnit(state, entry.card.rarity),
+        total: meltUnit(state, entry.card.rarity),
       });
     }
   }
@@ -655,7 +776,7 @@ function forgeSummary(state: SoloState, data: StaticData): ForgeSummary {
   return {
     shards: state.shards,
     meltableCount: meltable.length,
-    meltableValue: meltable.reduce((sum, entry) => sum + FORGE_MELT[entry.card.rarity], 0),
+    meltableValue: meltable.reduce((sum, entry) => sum + meltUnit(state, entry.card.rarity), 0),
     craftableCount: data.cards.filter(baseCard).length,
     forgeCrafts: state.forgeCrafts,
     groups: groups.slice(0, 40),
@@ -682,8 +803,8 @@ function forgeCards(state: SoloState, data: StaticData, search: URLSearchParams)
       const aOwned = (owned.get(a.id) ?? 0) > 0 ? 1 : 0;
       const bOwned = (owned.get(b.id) ?? 0) > 0 ? 1 : 0;
       // Affordable cards first, then the cards the player is missing, then the rarest.
-      const aAffordable = state.shards >= FORGE_CRAFT[a.rarity] ? 1 : 0;
-      const bAffordable = state.shards >= FORGE_CRAFT[b.rarity] ? 1 : 0;
+      const aAffordable = state.shards >= forgeCostFor(state, a) ? 1 : 0;
+      const bAffordable = state.shards >= forgeCostFor(state, b) ? 1 : 0;
       return bAffordable - aAffordable || aOwned - bOwned || rank(b.rarity) - rank(a.rarity) || a.name.localeCompare(b.name, 'fr');
     });
   const total = cards.length;
@@ -691,7 +812,7 @@ function forgeCards(state: SoloState, data: StaticData, search: URLSearchParams)
   const safePage = Math.min(page, pages);
   const items = cards.slice((safePage - 1) * limit, safePage * limit).map((card) => {
     const ownedCount = owned.get(card.id) ?? 0;
-    const forgeCost = FORGE_CRAFT[card.rarity];
+    const forgeCost = forgeCostFor(state, card);
     return { ...card, ownedCount, forgeCost, affordable: state.shards >= forgeCost };
   });
   return { items, total, page: safePage, pages };
@@ -702,7 +823,7 @@ function meltDuplicates(state: SoloState, data: StaticData, cardId: number | nul
   const selected = all ? meltable : meltable.filter((entry) => entry.card.id === cardId).slice(0, 1);
   if (selected.length === 0) fail(cardId ? 'Aucun doublon à fondre pour cette carte.' : 'Aucun doublon à fondre.');
   const ids = new Set(selected.map((entry) => entry.copy.userCardId));
-  const total = selected.reduce((sum, entry) => sum + FORGE_MELT[entry.card.rarity], 0);
+  const total = selected.reduce((sum, entry) => sum + meltUnit(state, entry.card.rarity), 0);
   state.copies = state.copies.filter((copy) => !ids.has(copy.userCardId));
   state.shards += total;
   state.shardsEarned += total;
@@ -717,7 +838,7 @@ function craftCard(state: SoloState, data: StaticData, cardId: number): { card: 
   const card = data.cards.find((entry) => entry.id === cardId);
   if (!card) fail('Carte introuvable', 404);
   if (!baseCard(card)) fail('Les cartes à série numérotée ne peuvent pas être forgées.');
-  const cost = FORGE_CRAFT[card.rarity];
+  const cost = forgeCostFor(state, card);
   if (state.shards < cost) fail(`Il te manque ${(cost - state.shards).toLocaleString('fr-FR')} éclats.`);
   state.shards -= cost;
   state.forgeCrafts += 1;
@@ -794,7 +915,7 @@ interface SoloAchievementDef {
   rarity: Rarity;
 }
 
-const COUNTER_METRICS = new Set(['open_pack', 'free_pack', 'epic_pull', 'new_card', 'market_buy', 'market_list', 'forge_craft', 'melt_card']);
+const COUNTER_METRICS = new Set(['open_pack', 'free_pack', 'epic_pull', 'new_card', 'market_buy', 'market_list', 'forge_craft', 'melt_card', 'expedition_start', 'expedition_done', 'expedition_success', 'talent_buy', 'pass_claim']);
 
 const MISSIONS: SoloMissionDef[] = [
   { id: 1, code: 'd_packs', title: 'Trois sceaux', description: 'Ouvrir 3 boosters.', scope: 'daily', metric: 'open_pack', target: 3, coins: 180, gems: 0, xp: 30, difficulty: 2 },
@@ -812,6 +933,9 @@ const MISSIONS: SoloMissionDef[] = [
   { id: 13, code: 'm_unique', title: 'Cartographe du mois', description: 'Posséder 120 cartes uniques.', scope: 'monthly', metric: 'unique_cards', target: 120, coins: 5200, gems: 70, xp: 1100, difficulty: 4 },
   { id: 14, code: 'd_forge', title: 'Le marteau et l’enclume', description: 'Forger une carte à la Forge.', scope: 'daily', metric: 'forge_craft', target: 1, coins: 220, gems: 3, xp: 35, difficulty: 2 },
   { id: 15, code: 'w_melt', title: 'Recyclage précieux', description: 'Fondre 15 doublons en éclats.', scope: 'weekly', metric: 'melt_card', target: 15, coins: 550, gems: 8, xp: 100, difficulty: 2 },
+  { id: 16, code: 'd_exp', title: 'Premier terrain', description: 'Terminer une expédition du QG.', scope: 'daily', metric: 'expedition_done', target: 1, coins: 240, gems: 3, xp: 40, difficulty: 2 },
+  { id: 17, code: 'w_exp', title: 'Les routes du multivers', description: 'Réussir 5 expéditions cette semaine.', scope: 'weekly', metric: 'expedition_success', target: 5, coins: 800, gems: 10, xp: 150, difficulty: 3 },
+  { id: 18, code: 'm_exp', title: 'Conquérant du QG', description: 'Terminer 20 expéditions ce mois.', scope: 'monthly', metric: 'expedition_done', target: 20, coins: 3500, gems: 35, xp: 500, difficulty: 4 },
 ];
 
 const ACHIEVEMENTS: SoloAchievementDef[] = [
@@ -836,6 +960,12 @@ const ACHIEVEMENTS: SoloAchievementDef[] = [
   { id: 19, code: 'forge_first', title: 'Alchimiste', description: 'Forger ta première carte.', metric: 'forge_crafts', target: 1, coins: 400, gems: 4, xp: 90, hidden: false, rarity: 'rare' },
   { id: 20, code: 'melt_25', title: 'Recycleur', description: 'Fondre 25 doublons.', metric: 'melted_cards', target: 25, coins: 600, gems: 6, xp: 120, hidden: false, rarity: 'uncommon' },
   { id: 21, code: 'shards_5000', title: 'Fortune d’éclats', description: 'Gagner 5 000 éclats à la Forge.', metric: 'shards_earned', target: 5000, coins: 2400, gems: 28, xp: 450, hidden: false, rarity: 'epic' },
+  { id: 22, code: 'exp_first', title: 'Retour du terrain', description: 'Réussir ta première expédition.', metric: 'expeditions_won', target: 1, coins: 500, gems: 6, xp: 100, hidden: false, rarity: 'rare' },
+  { id: 23, code: 'exp_10', title: 'Éclaireur du Vide', description: 'Réussir 10 expéditions.', metric: 'expeditions_won', target: 10, coins: 2200, gems: 25, xp: 400, hidden: false, rarity: 'epic' },
+  { id: 24, code: 'talent_1', title: 'Premier talent', description: 'Améliorer un talent du QG.', metric: 'talent_levels', target: 1, coins: 400, gems: 4, xp: 80, hidden: false, rarity: 'uncommon' },
+  { id: 25, code: 'talent_10', title: 'Architecte du QG', description: 'Atteindre 10 niveaux de talents.', metric: 'talent_levels', target: 10, coins: 2000, gems: 20, xp: 350, hidden: false, rarity: 'epic' },
+  { id: 26, code: 'pass_3', title: 'Sur la route', description: 'Réclamer 3 paliers du QG.', metric: 'pass_claimed', target: 3, coins: 900, gems: 8, xp: 150, hidden: false, rarity: 'rare' },
+  { id: 27, code: 'pass_all', title: 'Le grand passage', description: 'Réclamer les 12 paliers du QG.', metric: 'pass_claimed', target: 12, coins: 8000, gems: 80, xp: 1200, hidden: false, rarity: 'legendary' },
 ];
 
 function dayKey(date = new Date()): string {
@@ -930,6 +1060,14 @@ function soloMetric(state: SoloState, data: StaticData, metric: string): number 
       return state.meltedCards;
     case 'shards_earned':
       return state.shardsEarned;
+    case 'expeditions_done':
+      return state.expeditionsDone;
+    case 'expeditions_won':
+      return state.expeditionsWon;
+    case 'talent_levels':
+      return talentTotal(state);
+    case 'pass_claimed':
+      return Object.keys(state.passClaims).length;
     default:
       return 0;
   }
@@ -990,6 +1128,255 @@ function achievementList(state: SoloState, data: StaticData): Achievement[] {
   });
 }
 
+function expeditionView(state: SoloState, data: StaticData): SoloExpedition | null {
+  const expedition = state.expedition;
+  if (!expedition) return null;
+  const template = EXPEDITIONS.find((entry) => entry.code === expedition.templateCode);
+  const cardsById = new Map(data.cards.map((card) => [card.id, card]));
+  const team: SoloExpeditionTeamCard[] = [];
+  for (const userCardId of expedition.cardIds) {
+    const copy = state.copies.find((entry) => entry.userCardId === userCardId);
+    if (!copy) continue;
+    const card = cardsById.get(copy.cardId);
+    if (!card) continue;
+    team.push({
+      userCardId: copy.userCardId,
+      cardId: card.id,
+      name: card.name,
+      rarity: card.rarity,
+      variant: card.variant,
+      workName: card.workName,
+      imageUrl: card.imageUrl,
+      glyph: card.glyph,
+      palette: card.palette,
+    });
+  }
+  return {
+    id: expedition.id,
+    templateCode: expedition.templateCode,
+    templateName: template?.name ?? 'Expédition',
+    description: template?.description ?? 'Une expédition aux frontières du multivers.',
+    startedAt: expedition.startedAt,
+    endsAt: expedition.endsAt,
+    durationMin: Math.max(1, Math.round((new Date(expedition.endsAt).getTime() - new Date(expedition.startedAt).getTime()) / 60000)),
+    power: expedition.power,
+    chance: expedition.chance,
+    rewardCoins: expedition.rewardCoins,
+    rewardGems: expedition.rewardGems,
+    rewardShards: expedition.rewardShards,
+    rewardXp: expedition.rewardXp,
+    team,
+  };
+}
+
+function startExpedition(state: SoloState, data: StaticData, body: any): SoloExpedition {
+  if (state.expedition) {
+    if (new Date(state.expedition.endsAt).getTime() > Date.now()) fail('Une expédition est déjà en cours.');
+    fail('Réclame d’abord l’expédition terminée.');
+  }
+  const template = EXPEDITIONS.find((entry) => entry.code === String(body.template ?? ''));
+  if (!template) fail('Expédition inconnue.');
+  const rawIds: number[] = Array.isArray(body.cardIds) ? body.cardIds.map(Number).filter((id: number) => Number.isFinite(id)) : [];
+  const cardIds = [...new Set(rawIds)].slice(0, 3);
+  if (cardIds.length === 0) fail('Choisis au moins une carte pour partir.');
+  const cardsById = new Map(data.cards.map((card) => [card.id, card]));
+  const selected = cardIds.map((id) => state.copies.find((copy) => copy.userCardId === id));
+  if (selected.some((copy) => !copy)) fail('Une carte choisie est introuvable.');
+  const power = selected.reduce((sum, copy) => {
+    const card = copy ? cardsById.get(copy.cardId) : undefined;
+    return sum + (card ? RARITY[card.rarity].tier : 0);
+  }, 0);
+  if (power < template.minPower) fail(`Puissance ${power}/${template.minPower}. Choisis des cartes plus rares.`);
+  const duration = expeditionDuration(state, template.durationMin);
+  const multiplier = 1 + Math.max(0, power - template.minPower) * 0.05;
+  state.expedition = {
+    id: Date.now(),
+    templateCode: template.code,
+    startedAt: nowIso(),
+    endsAt: new Date(Date.now() + duration * 60000).toISOString(),
+    cardIds,
+    power,
+    chance: Math.min(95, 55 + (power - template.minPower) * 4),
+    rewardCoins: Math.round(template.rewardCoins * multiplier),
+    rewardGems: Math.round(template.rewardGems * multiplier),
+    rewardShards: Math.round(template.rewardShards * multiplier),
+    rewardXp: Math.round(template.rewardXp * multiplier),
+  };
+  bumpCounter(state, 'expedition_start', 1);
+  saveState(state);
+  return expeditionView(state, data)!;
+}
+
+function collectExpedition(state: SoloState): SoloExpeditionResult {
+  const expedition = state.expedition;
+  if (!expedition) fail('Aucune expédition en cours.');
+  const remaining = new Date(expedition.endsAt).getTime() - Date.now();
+  if (remaining > 0) fail(`L’expédition revient dans ${Math.max(1, Math.ceil(remaining / 60000))} min.`);
+  const template = EXPEDITIONS.find((entry) => entry.code === expedition.templateCode);
+  const success = Math.random() * 100 < expedition.chance;
+  const coins = success ? expedition.rewardCoins : Math.round(expedition.rewardCoins * 0.25);
+  const gems = success ? expedition.rewardGems : 0;
+  const shards = success ? expedition.rewardShards : 0;
+  const xpBase = success ? expedition.rewardXp : Math.round(expedition.rewardXp * 0.2);
+  state.coins += coins;
+  state.gems += gems;
+  state.shards += shards;
+  state.shardsEarned += shards;
+  const progression = addXp(state, xpBase);
+  state.expeditionsDone += 1;
+  if (success) state.expeditionsWon += 1;
+  bumpCounter(state, 'expedition_done', 1);
+  if (success) bumpCounter(state, 'expedition_success', 1);
+  state.expedition = null;
+  saveState(state);
+  return {
+    success,
+    coins,
+    gems,
+    shards,
+    xp: progression.gained,
+    message: success
+      ? `« ${template?.name ?? 'Expédition'} » réussie · +${coins} ◈${gems ? ` · +${gems} ◇` : ''}${shards ? ` · +${shards} ✦` : ''}.`
+      : `« ${template?.name ?? 'Expédition'} » échouée · consolation de ${coins} ◈ et ${progression.gained} XP.`,
+  };
+}
+
+function hqRoster(state: SoloState, data: StaticData): SoloExpeditionTeamCard[] {
+  const cardsById = new Map(data.cards.map((card) => [card.id, card]));
+  const seen = new Set<number>();
+  const copies = [...state.copies].sort((a, b) => {
+    const cardA = cardsById.get(a.cardId);
+    const cardB = cardsById.get(b.cardId);
+    return (cardB ? rank(cardB.rarity) : 0) - (cardA ? rank(cardA.rarity) : 0) || b.obtainedAt.localeCompare(a.obtainedAt);
+  });
+  const out: SoloExpeditionTeamCard[] = [];
+  for (const copy of copies) {
+    const card = cardsById.get(copy.cardId);
+    if (!card || seen.has(card.id)) continue;
+    seen.add(card.id);
+    out.push({
+      userCardId: copy.userCardId,
+      cardId: card.id,
+      name: card.name,
+      rarity: card.rarity,
+      variant: card.variant,
+      workName: card.workName,
+      imageUrl: card.imageUrl,
+      glyph: card.glyph,
+      palette: card.palette,
+    });
+    if (out.length >= 60) break;
+  }
+  return out;
+}
+
+function hqStats(state: SoloState, data: StaticData): SoloHQStats {
+  const collection = collectionStats(state, data);
+  return {
+    packsOpened: Object.values(state.packCounts).reduce((sum, count) => sum + count, 0),
+    freePacks: state.freeClaims,
+    forgeCrafts: state.forgeCrafts,
+    meltedCards: state.meltedCards,
+    shardsEarned: state.shardsEarned,
+    expeditionsDone: state.expeditionsDone,
+    expeditionsWon: state.expeditionsWon,
+    dailyStreak: state.daily.streak,
+    uniqueCards: collection.uniqueCards,
+    completion: collection.completion,
+    totalValue: collection.totalValue,
+    talentLevels: talentTotal(state),
+  };
+}
+
+function talentViews(state: SoloState): SoloTalent[] {
+  return TALENT_DEFS.map((def) => {
+    const level = talentLevel(state, def.code);
+    const maxed = level >= def.maxLevel;
+    const cost = maxed ? { coins: 0, gems: 0 } : talentCost(level);
+    return {
+      code: def.code,
+      name: def.name,
+      description: def.description,
+      icon: def.icon,
+      level,
+      maxLevel: def.maxLevel,
+      effect: def.effect(level),
+      nextEffect: maxed ? 'Niveau maximum' : def.effect(level + 1),
+      costCoins: cost.coins,
+      costGems: cost.gems,
+      maxed,
+    };
+  });
+}
+
+function passViews(state: SoloState, data: StaticData): SoloPassTier[] {
+  return PASS_TIERS.map((def) => ({
+    id: def.id,
+    code: def.code,
+    title: def.title,
+    description: def.description,
+    metric: def.metric,
+    target: def.target,
+    progress: Math.min(soloMetric(state, data, def.metric), def.target),
+    claimed: Boolean(state.passClaims[def.code]),
+    rewardCoins: def.coins,
+    rewardGems: def.gems,
+    rewardShards: def.shards,
+    rewardXp: def.xp,
+  }));
+}
+
+function hqView(state: SoloState, data: StaticData): SoloHQView {
+  const progression = levelFromXp(state.xp);
+  return {
+    coins: state.coins,
+    gems: state.gems,
+    shards: state.shards,
+    level: progression.level,
+    xpIntoLevel: progression.into,
+    xpForNext: progression.next,
+    expedition: expeditionView(state, data),
+    templates: EXPEDITIONS.map((template) => ({ ...template, durationMin: expeditionDuration(state, template.durationMin) })),
+    roster: hqRoster(state, data),
+    talents: talentViews(state),
+    pass: passViews(state, data),
+    stats: hqStats(state, data),
+  };
+}
+
+function buyTalent(state: SoloState, body: any): { code: SoloTalentCode; level: number } {
+  const code = String(body.code ?? '') as SoloTalentCode;
+  const def = TALENT_DEFS.find((entry) => entry.code === code);
+  if (!def) fail('Talent inconnu.');
+  const level = talentLevel(state, code);
+  if (level >= def.maxLevel) fail('Ce talent est déjà au maximum.');
+  const cost = talentCost(level);
+  if (state.coins < cost.coins) fail('Coins insuffisants.');
+  if (state.gems < cost.gems) fail('Gems insuffisants.');
+  state.coins -= cost.coins;
+  state.gems -= cost.gems;
+  state.talents[code] = level + 1;
+  bumpCounter(state, 'talent_buy', 1);
+  saveState(state);
+  return { code, level: level + 1 };
+}
+
+function claimPassTier(state: SoloState, data: StaticData, id: number): { coins: number; gems: number; shards: number; xp: number } {
+  const tier = PASS_TIERS.find((entry) => entry.id === id);
+  if (!tier) fail('Palier introuvable', 404);
+  if (state.passClaims[tier.code]) fail('Palier déjà réclamé.');
+  if (soloMetric(state, data, tier.metric) < tier.target) fail('Ce palier n’est pas encore atteint.');
+  state.passClaims[tier.code] = true;
+  state.coins += tier.coins;
+  state.gems += tier.gems;
+  state.shards += tier.shards;
+  state.shardsEarned += tier.shards;
+  const progression = addXp(state, tier.xp);
+  bumpCounter(state, 'pass_claim', 1);
+  saveState(state);
+  return { coins: tier.coins, gems: tier.gems, shards: tier.shards, xp: progression.gained };
+}
+
 export interface SoloRequestResult {
   handled: boolean;
   value?: unknown;
@@ -1047,6 +1434,8 @@ function soloDrawPack(
     let rarity = pickRarity(def.odds);
     if (index === def.cardsPerPack - 1 && rank(rarity) < 2) rarity = 'rare';
     if (pityForced && index === def.cardsPerPack - 1) rarity = 'mythic';
+    const fortune = talentLevel(state, 'fortune');
+    if (fortune > 0 && rank(rarity) < 3 && Math.random() < fortune * 0.03) rarity = 'epic';
     let candidates = byRarity.get(rarity) ?? [];
     let fallback = rank(rarity);
     while (candidates.length === 0 && fallback > 0) {
@@ -1077,7 +1466,7 @@ function soloDrawPack(
   if (freshCards > 0) bumpCounter(state, 'new_card', freshCards);
   const xpGained = draws.reduce((sum, draw) => sum + 8 + rank(draw.card.rarity) * 5, 0);
   const progression = addXp(state, xpGained);
-  return { draws, xpGained, leveledUp: progression.leveledUp, level: progression.level, free };
+  return { draws, xpGained: progression.gained, leveledUp: progression.leveledUp, level: progression.level, free };
 }
 
 /** How many packs the request may open: the asked count, the wallet and the batch cap. */
@@ -1142,6 +1531,27 @@ export function soloRequest(pathname: string, search: URLSearchParams, init: Req
     const cardId = Number(parseBody(init).cardId);
     if (!Number.isFinite(cardId)) fail('Carte invalide.');
     return { handled: true, value: craftCard(state, data, cardId) };
+  }
+
+  if (pathname === '/solo/hq' && method === 'GET') {
+    return { handled: true, value: hqView(state, data) };
+  }
+
+  if (pathname === '/solo/expedition/start' && method === 'POST') {
+    return { handled: true, value: startExpedition(state, data, parseBody(init)) };
+  }
+
+  if (pathname === '/solo/expedition/collect' && method === 'POST') {
+    return { handled: true, value: collectExpedition(state) };
+  }
+
+  if (pathname === '/solo/talent/buy' && method === 'POST') {
+    return { handled: true, value: buyTalent(state, parseBody(init)) };
+  }
+
+  const passClaimMatch = pathname.match(/^\/solo\/pass\/(\d+)\/claim$/);
+  if (passClaimMatch && method === 'POST') {
+    return { handled: true, value: claimPassTier(state, data, Number(passClaimMatch[1])) };
   }
 
   if (pathname === '/boosters' && method === 'GET') {
@@ -1442,9 +1852,9 @@ export function soloRequest(pathname: string, search: URLSearchParams, init: Req
     state.missionClaims[key] = true;
     state.coins += def.coins;
     state.gems += def.gems;
-    addXp(state, def.xp);
+    const progression = addXp(state, def.xp);
     saveState(state);
-    return { handled: true, value: { coins: def.coins, gems: def.gems, xp: def.xp } };
+    return { handled: true, value: { coins: def.coins, gems: def.gems, xp: progression.gained } };
   }
 
   if (pathname === '/achievements' && method === 'GET') {
@@ -1463,9 +1873,9 @@ export function soloRequest(pathname: string, search: URLSearchParams, init: Req
     if (!state.unlockedAchievements[def.code]) state.unlockedAchievements[def.code] = nowIso();
     state.coins += def.coins;
     state.gems += def.gems;
-    addXp(state, def.xp);
+    const progression = addXp(state, def.xp);
     saveState(state);
-    return { handled: true, value: { coins: def.coins, gems: def.gems, xp: def.xp } };
+    return { handled: true, value: { coins: def.coins, gems: def.gems, xp: progression.gained } };
   }
 
   return { handled: false };

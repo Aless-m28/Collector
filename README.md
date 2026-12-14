@@ -46,6 +46,14 @@ npm install
 npm run dev
 ```
 
+`npm run dev` lance le **mode solo principal** sur http://localhost:3000. Il exporte le catalogue statique si besoin, puis démarre Vite sans API.
+
+Pour le mode comptes (API + web) :
+
+```bash
+npm run dev:server
+```
+
 - Application web : http://localhost:3000 (Vite)
 - API : http://localhost:3001 (proxy `/api` depuis Vite)
 
@@ -85,11 +93,12 @@ npm run build:static   # exporte les données + build dans dist/client
 npm run preview:static # vérifie le build sur http://localhost:4173
 ```
 
-- Pages disponibles : la Boutique, les boosters, le Marché, la Collection, l'Inventaire et toute la Sphère.
+- **Le mode solo est le mode principal** du site public : accueil, QG, boosters, Forge, Marché, Collection, Inventaire et toute la Sphère.
+- Le **Quartier Général** ajoute les expéditions, six talents permanents, douze paliers de progression et un journal de statistiques.
 - Les boosters sont tirés localement avec les mêmes probabilités, la garantie Rare et le pity. Le marché propose des annonces de collectionneurs, des achats directs et des enchères ; les cartes de l'inventaire peuvent être mises en vente.
 - La progression est sauvegardée dans le `localStorage` du navigateur : coins, gems, cartes, numéros de série, annonces et historique. Le bouton **Réinitialiser** de la barre latérale efface la sauvegarde.
-- Cette édition est solo : pas de compte réel, pas d'échange entre joueurs ni de classements. Les missions, succès, rituel quotidien et la Forge fonctionnent localement. La version complète reste disponible en local avec `npm run local` ou `npm run dev`.
-- L'accueil rassemble le rituel du jour, les missions prêtes, les univers presque complets, le sceau gratuit et la Forge.
+- Cette édition est solo : pas de compte réel, pas d'échange entre joueurs ni de classements. Les missions, succès, rituel quotidien, la Forge et le QG fonctionnent localement. Le mode compte/serveur reste disponible en local avec `npm run local` ou `npm run dev:server`.
+- L'accueil rassemble le rituel du jour, le QG, les missions prêtes, les univers presque complets, le sceau gratuit et la Forge.
 - Les images externes sont chargées directement par le navigateur ; il n'y a pas de proxy `/api/image`.
 - GitHub Pages est déployé par `.github/workflows/pages.yml` après chaque push sur `main`, à l'adresse `https://aless-m28.github.io/Collector/`. Le build utilise `VITE_BASE=/Collector/` et un routeur à ancre (`#/shop`) pour fonctionner sans règle de réécriture serveur.
 
@@ -154,6 +163,14 @@ Les autres collectionneurs de démonstration (`Orion`, `Nyx`, `Kitsune`, `Sable`
 - Les éclats forgent n'importe quelle carte de base du catalogue : de 60 éclats pour une Common à 45 000 pour une Secret.
 - La première copie de chaque carte, les favoris, les cartes en vente et les éditions numérotées sont toujours protégés.
 - Fonte à l'unité ou en masse, recherche et filtres par rareté et par univers, missions et succès dédiés.
+
+### Quartier Général (mode solo principal)
+
+- **Expéditions** : quatre terrains de 15 minutes à 8 heures, une équipe de 1 à 3 cartes, une puissance minimale, une chance de réussite et des récompenses en coins, gems, éclats et XP. Une expédition à la fois, avec compte à rebours et réclamation au retour.
+- **Talents permanents** : six pistes de cinq niveaux (chance épique, rendement de fonte, XP, durée d'expédition, réserve de sceaux gratuits, coût de forge). Les bonus s'appliquent réellement aux tirages, à la Forge et aux expéditions.
+- **Paliers** : douze jalons de collection (cartes uniques, boosters, forges, fontes, univers complets, niveau, expéditions) avec récompenses réclamables.
+- **Journal solo** : boosters ouverts, sceaux gratuits, cartes forgées, doublons fondus, éclats gagnés, expéditions réussies, série quotidienne, complétion et valeur.
+- Nouvelles missions et nouveaux succès liés aux expéditions, aux talents et aux paliers.
 
 ### Collection et inventaire
 

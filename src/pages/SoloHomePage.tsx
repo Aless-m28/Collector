@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { Booster, Card, CollectionStats, DailyState, ForgeSummary, Mission, WorkCompletion } from '@shared/types';
+import type { Booster, Card, CollectionStats, DailyState, ForgeSummary, Mission, SoloHQView, WorkCompletion } from '@shared/types';
 import { DAILY_REWARDS, SHARD } from '@shared/config';
 import { api, useApi, useDocumentTitle } from '../lib/api';
 import { useApp } from '../store';
@@ -24,6 +24,7 @@ export default function SoloHomePage() {
   const { data: daily, reload: reloadDaily } = useApi<DailyState>('/economy/daily');
   const { data: boosters } = useApi<Booster[]>('/boosters');
   const { data: forge } = useApi<ForgeSummary>('/forge/summary');
+  const { data: hq } = useApi<SoloHQView>('/solo/hq');
   const { data: recent } = useApi<RecentCards>('/collection?mode=owned&sort=recent&page=1');
 
   const freeBooster = (boosters ?? []).find((booster) => (booster.freePerDay ?? 0) > 0);
@@ -99,7 +100,7 @@ export default function SoloHomePage() {
       <section className="hero home-hero">
         <div className="hero-bg" />
         <div className="hero-content">
-          <div className="eyebrow">Bienvenue, {user?.username} · Niveau {user?.level}</div>
+          <div className="eyebrow">Mode principal · {user?.username} · Niveau {user?.level}</div>
           <h1>Le multivers<br /><em>t’attend.</em></h1>
           <p>
             {stats && stats.uniqueCards > 0
@@ -238,6 +239,26 @@ export default function SoloHomePage() {
               </span>
             </Link>
           )}
+
+          <section className="home-hq panel panel-pad">
+            <div className="row-between" style={{ marginBottom: 8 }}>
+              <div className="eyebrow">Quartier Général</div>
+              <span className="tag">Mode solo</span>
+            </div>
+            <h3 className="display" style={{ fontSize: 22 }}>{hq?.expedition ? 'Expédition en cours.' : 'Ton équipe attend.'}</h3>
+            <p className="muted small" style={{ marginTop: 5 }}>
+              {hq?.expedition
+                ? `${hq.expedition.templateName} · ${hq.expedition.team.length} carte${hq.expedition.team.length > 1 ? 's' : ''} sur le terrain.`
+                : 'Expéditions, talents permanents et 12 paliers à réclamer.'}
+            </p>
+            <div className="row-between tiny dim" style={{ marginTop: 9 }}>
+              <span>{hq?.stats.expeditionsWon ?? 0} expédition{(hq?.stats.expeditionsWon ?? 0) > 1 ? 's' : ''} réussie{(hq?.stats.expeditionsWon ?? 0) > 1 ? 's' : ''}</span>
+              <span>{hq?.stats.talentLevels ?? 0} niveau{(hq?.stats.talentLevels ?? 0) > 1 ? 'x' : ''} de talents</span>
+            </div>
+            <Link to="/hq" className="btn btn-gold btn-sm btn-block" style={{ marginTop: 12 }}>
+              <Icon name="compass" size={14} /> Ouvrir le QG
+            </Link>
+          </section>
 
           <section className="panel panel-pad">
             <div className="row-between" style={{ marginBottom: 8 }}>
