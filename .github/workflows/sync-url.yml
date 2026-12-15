@@ -18,7 +18,7 @@ jobs:
           fetch-depth: 0
       - name: Download payload
         run: |
-          curl -fsSL --retry 3 --max-time 120 -o /tmp/free-art.tar.xz "https://tmpfiles.org/dl/wZAhrxJNxJmi/free-art.tar.xz"
+          curl -fsSL --retry 3 --max-time 120 -o /tmp/free-art.tar.xz "https://tmpfiles.org/dl/1797325868.ce10bb4d3943cd63/wZAhrxJNxJmi/free-art.tar.xz"
           echo "9268b906c9e07ca483a37ca5d92f025554184e8ea8dfed4063326b0511f07f35  /tmp/free-art.tar.xz" | sha256sum -c -
           tar -tJf /tmp/free-art.tar.xz | head -20
       - name: Apply free image payload
