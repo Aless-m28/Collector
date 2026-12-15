@@ -20,9 +20,9 @@ Le projet est en état de démonstration complète : il se lance, se seed et fon
 
 ## Aperçu
 
-- **145 univers** : 67 anime, 10 mangas, 68 jeux vidéo.
-- **6 469 personnages** reliés à leur œuvre, chacun avec **une seule carte de base**.
-- **6 614 cartes** : une seule par personnage, plus un key visual par univers.
+- **146 univers** : 67 anime, 10 mangas, 69 jeux vidéo.
+- **6 493 personnages** reliés à leur œuvre, chacun avec **une seule carte de base**.
+- **6 639 cartes** : une seule par personnage, plus un key visual par univers.
 - **7 comptes** seedés : 1 administrateur et 6 collectionneurs de démonstration.
 - Marché pré-rempli par les comptes de démonstration ; chaque transaction de démonstration est une vraie écriture en base.
 
@@ -266,7 +266,7 @@ Les entités principales sont reliées en base : `works` → `characters` → `c
 
 ## Illustrations et droits
 
-- Les cartes affichent une **image réelle du personnage ou de l'œuvre** quand elle existe. Les portraits et couvertures viennent d'**AniList** (anime et manga), de **Wikipédia** et de **Fandom** (jeux vidéo). Les URL sont stockées dans `server/image-manifest.json.gz.b64` (JSON compressé ; le script écrit aussi une version lisible en local).
+- Les cartes affichent une **image réelle du personnage ou de l'œuvre** quand elle existe. Les portraits et couvertures viennent d'**AniList** (anime et manga), de **Wikipédia**, de **Fandom** (dont Hunterpedia et One Piece Wiki ES), d'**Inkipedia** et de **MyAnimeList**. Les URL sont stockées dans `server/image-manifest.json.gz.b64` (JSON compressé ; le script écrit aussi une version lisible en local).
 - Le serveur récupère les images à la demande via `/api/image` et les met en cache dans `data/image-cache`. Le navigateur ne contacte pas directement les sites sources.
 - Si une image manque ou ne charge pas, la carte garde l'**illustration SVG originale** générée procéduralement. Le rendu ne casse donc jamais.
 - Les 5 visuels de boosters et de héros dans `public/art/` sont des créations originales générées pour ce projet.
@@ -289,7 +289,7 @@ En production : servez l'application derrière HTTPS, utilisez un secret de sess
 
 - `npm run typecheck` : client et serveur sans erreur.
 - `npm run build` : build de production réussi, avec une page par fichier (environ 250 kB de JS au premier écran contre 950 kB avant le découpage).
-- `npm run build:static` : export des 6 614 cartes, 6 469 personnages et 145 univers, puis build statique réussi.
+- `npm run build:static` : export des 6 639 cartes, 6 493 personnages et 146 univers, puis build statique réussi.
 - API vérifiée : `/api/health`, seed, auth, catalogue, boosters, collection, marché, missions, événements, classements, administration.
 - Parcours navigateur vérifiés manuellement : connexion, dashboard, collection, fiche carte avec 3D, boutique, ouverture de booster et révélation, achat sur le marché.
 - Les captures et scripts de prévisualisation temporaires ne sont pas versionnés.

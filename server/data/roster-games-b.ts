@@ -1212,8 +1212,12 @@ export const WORKS: SeedWork[] = [
       ['Captain James Cutter', 'secondary', 42],
       ['Serina', 'secondary', 40],
     ]),
+];
+
+/** Late additions: appended after every roster so existing work and card IDs never shift. */
+export const WORKS_LATE: SeedWork[] = [
   game('ultrakill', 'ULTRAKILL', 2020, 'FPS, Action', 89,
-    "Dans un enfer dévasté, le robot V1 descend les couches de la Terre pour se nourrir de sang et affronter anges, machines et créatures monstrueuses.",
+    "Dans un enfer dévasté, le robot V1 descend les couches de l'Enfer pour se nourrir de sang et affronter anges, machines et créatures monstrueuses.",
     [
       ['V1', 'main', 100],
       ['Gabriel', 'antagonist', 96],

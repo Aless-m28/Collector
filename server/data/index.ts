@@ -10,7 +10,7 @@ import { EXTRAS as EXTRAS_SHONEN, WORKS as WORKS_SHONEN } from './roster-shonen'
 import { EXTRAS as EXTRAS_ANIME, WORKS as WORKS_ANIME } from './roster-anime';
 import { EXTRAS as EXTRAS_MANGA, WORKS as WORKS_MANGA } from './roster-manga';
 import { EXTRAS as EXTRAS_GAMES_A, WORKS as WORKS_GAMES_A } from './roster-games-a';
-import { EXTRAS as EXTRAS_GAMES_B, WORKS as WORKS_GAMES_B } from './roster-games-b';
+import { EXTRAS as EXTRAS_GAMES_B, WORKS as WORKS_GAMES_B, WORKS_LATE as WORKS_GAMES_LATE } from './roster-games-b';
 import { EXTRAS as EXTRAS_WORLDS, WORKS as WORKS_WORLDS } from './roster-worlds';
 
 export type { SeedWork, SeedCharacter } from './types';
@@ -62,6 +62,6 @@ function mergeCatalog(works: SeedWork[], rosters: Record<string, ExtraCharacter[
 }
 
 export const SEED_WORKS: SeedWork[] = mergeCatalog(
-  [...BASE_WORKS, ...WORKS_SHONEN, ...WORKS_ANIME, ...WORKS_MANGA, ...WORKS_GAMES_A, ...WORKS_GAMES_B, ...WORKS_WORLDS],
+  [...BASE_WORKS, ...WORKS_SHONEN, ...WORKS_ANIME, ...WORKS_MANGA, ...WORKS_GAMES_A, ...WORKS_GAMES_B, ...WORKS_WORLDS, ...WORKS_GAMES_LATE],
   [EXTRAS_SHONEN, EXTRAS_ANIME, EXTRAS_MANGA, EXTRAS_GAMES_A, EXTRAS_GAMES_B, EXTRAS_WORLDS],
 );
