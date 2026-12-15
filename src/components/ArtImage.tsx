@@ -22,9 +22,11 @@ export function ArtImage({
 }) {
   const src = externalImageSrc(url);
   const [failed, setFailed] = useState(false);
+  const [retried, setRetried] = useState(false);
 
   useEffect(() => {
     setFailed(false);
+    setRetried(false);
   }, [src]);
 
   const filled: CSSProperties = { width: '100%', height: '100%', objectFit: 'cover', ...style };
@@ -33,15 +35,23 @@ export function ArtImage({
     return <div className={`art-image-fallback ${className ?? ''}`} style={filled} dangerouslySetInnerHTML={{ __html: fallback }} />;
   }
 
+  // Un 404 Fandom peut être mis en cache par le navigateur : on retente une fois
+  // avec un paramètre anti-cache avant d'afficher le visuel de secours.
+  const retrySrc = retried ? `${src}${src.includes('?') ? '&' : '?'}_retry=1` : src;
+
   return (
     <img
-      src={src}
+      src={retrySrc}
       alt={alt}
       className={className}
       style={filled}
       loading={eager ? 'eager' : 'lazy'}
       decoding="async"
-      onError={() => setFailed(true)}
+      referrerPolicy="no-referrer"
+      onError={() => {
+        if (retried) setFailed(true);
+        else setRetried(true);
+      }}
     />
   );
 }
